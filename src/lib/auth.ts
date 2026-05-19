@@ -1,5 +1,9 @@
 import type { NextAuthOptions } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
+import { db } from "@/db/client";
+import { users } from "@/db/schema";
+import { eq } from "drizzle-orm";
+import { verifyPassword } from "@/lib/password";
 
 export type AppRole = "user" | "admin";
 
@@ -26,16 +30,44 @@ export const authOptions: NextAuthOptions = {
       async authorize(credentials) {
         if (!credentials?.email || !credentials.password) return null;
 
-        const account = getSeedAccounts().find(
-          (a) => a.email.toLowerCase() === credentials.email.toLowerCase() && a.password === credentials.password,
+        // 1. Check seed accounts first
+        const seedAccount = getSeedAccounts().find(
+          (a) =>
+            a.email.toLowerCase() === credentials.email.toLowerCase() &&
+            a.password === credentials.password,
         );
-        if (!account) return null;
+        if (seedAccount) {
+          return {
+            id: seedAccount.email,
+            email: seedAccount.email,
+            name: seedAccount.name,
+            role: seedAccount.role,
+          };
+        }
+
+        // 2. Check database users
+        const [dbUser] = await db
+          .select()
+          .from(users)
+          .where(eq(users.email, credentials.email.toLowerCase()))
+          .limit(1);
+
+        if (!dbUser || !dbUser.passwordHash) return null;
+
+        const valid = await verifyPassword(credentials.password, dbUser.passwordHash);
+        if (!valid) return null;
+
+        // Update last sign-in
+        await db
+          .update(users)
+          .set({ lastSignedIn: new Date() })
+          .where(eq(users.id, dbUser.id));
 
         return {
-          id: account.email,
-          email: account.email,
-          name: account.name,
-          role: account.role,
+          id: String(dbUser.id),
+          email: dbUser.email ?? "",
+          name: dbUser.name ?? "",
+          role: dbUser.role as AppRole,
         };
       },
     }),
@@ -43,12 +75,14 @@ export const authOptions: NextAuthOptions = {
   callbacks: {
     async jwt({ token, user }) {
       if (user) {
+        token.sub = (user as { id?: string }).id ?? token.sub;
         token.role = (user as { role?: AppRole }).role ?? "user";
       }
       return token;
     },
     async session({ session, token }) {
       if (session.user) {
+        session.user.id = token.sub;
         session.user.role = (token.role as AppRole) ?? "user";
       }
       return session;

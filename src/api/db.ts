@@ -254,13 +254,51 @@ export async function searchDoublons(query: string, searchBy: "denomination" | "
 
 export type MapBounds = { north: number; south: number; east: number; west: number };
 
-export async function getParcellesForMap(bounds?: MapBounds, limit = 5000) {
-  const where = bounds
-    ? sql`${parcelles.centroidLat} IS NOT NULL
-        AND ${parcelles.centroidLng} IS NOT NULL
-        AND ${parcelles.centroidLat}::numeric BETWEEN ${bounds.south} AND ${bounds.north}
-        AND ${parcelles.centroidLng}::numeric BETWEEN ${bounds.west} AND ${bounds.east}`
-    : sql`${parcelles.centroidLat} IS NOT NULL AND ${parcelles.centroidLng} IS NOT NULL`;
+export type MapFilters = {
+  entityType?: string;
+  commune?: string;
+  search?: string;
+  ninea?: string;
+  linked?: "all" | "linked" | "unlinked";
+};
+
+export async function getParcellesForMap(bounds?: MapBounds, limit = 5000, filters?: MapFilters) {
+  const conditions: ReturnType<typeof sql>[] = [
+    sql`${parcelles.centroidLat} IS NOT NULL AND ${parcelles.centroidLng} IS NOT NULL`,
+  ];
+
+  if (bounds) {
+    conditions.push(
+      sql`${parcelles.centroidLat}::numeric BETWEEN ${bounds.south} AND ${bounds.north}
+          AND ${parcelles.centroidLng}::numeric BETWEEN ${bounds.west} AND ${bounds.east}`,
+    );
+  }
+
+  if (filters?.entityType) {
+    conditions.push(sql`${entities.type} = ${filters.entityType}`);
+  }
+  if (filters?.commune) {
+    conditions.push(sql`${parcelles.commune} ILIKE ${filters.commune}`);
+  }
+  if (filters?.search) {
+    const term = `%${filters.search}%`;
+    conditions.push(
+      sql`(${parcelles.nicad} ILIKE ${term} OR ${parcelles.proprietaire} ILIKE ${term} OR ${entities.denomination} ILIKE ${term})`,
+    );
+  }
+  if (filters?.ninea) {
+    const nineaTerm = `%${filters.ninea}%`;
+    conditions.push(
+      sql`(${parcelles.ninea} ILIKE ${nineaTerm} OR ${entities.ninea} ILIKE ${nineaTerm})`,
+    );
+  }
+  if (filters?.linked === "linked") {
+    conditions.push(sql`${parcelles.entityId} IS NOT NULL`);
+  } else if (filters?.linked === "unlinked") {
+    conditions.push(sql`${parcelles.entityId} IS NULL`);
+  }
+
+  const where = sql.join(conditions, sql` AND `);
 
   return await db
     .select({
@@ -283,6 +321,24 @@ export async function getParcellesForMap(bounds?: MapBounds, limit = 5000) {
     .leftJoin(entities, eq(parcelles.entityId, entities.id))
     .where(where)
     .limit(limit);
+}
+
+export async function getMapFilterOptions() {
+  const [communes, types] = await Promise.all([
+    db
+      .selectDistinct({ commune: parcelles.commune })
+      .from(parcelles)
+      .where(sql`${parcelles.commune} IS NOT NULL AND ${parcelles.commune} != ''`)
+      .orderBy(parcelles.commune),
+    db
+      .selectDistinct({ type: entities.type })
+      .from(entities)
+      .orderBy(entities.type),
+  ]);
+  return {
+    communes: communes.map((r) => r.commune!),
+    types: types.map((r) => r.type),
+  };
 }
 
 export async function getMatchingStats() {

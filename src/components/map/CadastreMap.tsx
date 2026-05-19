@@ -2,7 +2,7 @@
 
 import "leaflet/dist/leaflet.css";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   Circle,
@@ -13,24 +13,27 @@ import {
   useMap,
   useMapEvents,
 } from "react-leaflet";
-import { Layers, X } from "lucide-react";
+import { Filter, Layers, Link2, Link2Off, RotateCcw, Search, X } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api, buildQuery } from "@/lib/api";
+import { MapLegend } from "./mapLegende";
+import { TYPE_COLORS } from "@/types/colors";
+import { FilterOptions, INITIAL_FILTERS, MapFilters } from "@/types/filterType";
+import { FilterSidebar } from "./fiterSidebar";
 
 const DAKAR_CENTER: [number, number] = [14.6937, -17.4441];
 
-const TYPE_COLORS: Record<string, string> = {
-  SCI: "#22c55e",
-  Promoteur: "#eab308",
-  Agence: "#f97316",
-  Constructeur: "#3b82f6",
-  Lotisseur: "#a855f7",
-  Autre: "#6b7280",
-  "Non rattaché": "#9ca3af",
-};
 
 type ParcelleData = {
   id: number;
@@ -48,6 +51,8 @@ type ParcelleData = {
   entityDenomination: string | null;
   entityNinea: string | null;
 };
+
+
 
 function parseGeometry(geometry: unknown): [number, number][] | null {
   if (!geometry) return null;
@@ -70,11 +75,14 @@ function parseGeometry(geometry: unknown): [number, number][] | null {
   }
 }
 
-function ParcellesLoader({ onLoad }: { onLoad: (data: ParcelleData[]) => void }) {
+function ParcellesLoader({ onLoad, filters }: { onLoad: (data: ParcelleData[]) => void; filters: MapFilters }) {
   const map = useMap();
+  const filtersRef = useRef(filters);
+  filtersRef.current = filters;
 
   const fetchInBounds = useCallback(async () => {
     const b = map.getBounds();
+    const f = filtersRef.current;
     const url =
       "/api/map/parcelles" +
       buildQuery({
@@ -82,7 +90,12 @@ function ParcellesLoader({ onLoad }: { onLoad: (data: ParcelleData[]) => void })
         south: b.getSouth(),
         east: b.getEast(),
         west: b.getWest(),
-        limit: 3000,
+        limit: 10000,
+        entityType: f.entityType || undefined,
+        commune: f.commune || undefined,
+        search: f.search || undefined,
+        ninea: f.ninea || undefined,
+        linked: f.linked !== "all" ? f.linked : undefined,
       });
     try {
       const data = await api.get<ParcelleData[]>(url);
@@ -94,7 +107,7 @@ function ParcellesLoader({ onLoad }: { onLoad: (data: ParcelleData[]) => void })
 
   useEffect(() => {
     fetchInBounds();
-  }, [fetchInBounds]);
+  }, [fetchInBounds, filters]);
 
   useMapEvents({
     moveend: fetchInBounds,
@@ -147,7 +160,7 @@ function ParcelleShape({ parcelle }: { parcelle: ParcelleData }) {
         {parcelle.entityId && (
           <Link href={`/entites/${parcelle.entityId}`}>
             <Button size="sm" className="w-full mt-2">
-              Voir l'entité
+              Voir l&apos;entité
             </Button>
           </Link>
         )}
@@ -175,33 +188,17 @@ function ParcelleShape({ parcelle }: { parcelle: ParcelleData }) {
   return null;
 }
 
-function MapLegend({ onClose }: { onClose: () => void }) {
-  return (
-    <div className="absolute top-4 right-4 bg-white rounded-lg shadow-lg border p-3 z-[1000] w-48">
-      <div className="flex items-center justify-between mb-2">
-        <h4 className="font-semibold text-sm flex items-center gap-2">
-          <Layers className="h-4 w-4" />
-          Légende
-        </h4>
-        <Button variant="ghost" size="sm" onClick={onClose} className="h-6 w-6 p-0">
-          <X className="h-4 w-4" />
-        </Button>
-      </div>
-      <div className="space-y-1">
-        {Object.entries(TYPE_COLORS).map(([type, color]) => (
-          <div key={type} className="flex items-center gap-2 text-xs">
-            <div className="w-3 h-3 rounded border" style={{ backgroundColor: `${color}66`, borderColor: color }} />
-            <span>{type}</span>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
 
 export default function CadastreMap() {
   const [parcelles, setParcelles] = useState<ParcelleData[] | null>(null);
   const [showLegend, setShowLegend] = useState(true);
+  const [showFilters, setShowFilters] = useState(false);
+  const [filters, setFilters] = useState<MapFilters>(INITIAL_FILTERS);
+  const [filterOptions, setFilterOptions] = useState<FilterOptions>({ communes: [], types: [] });
+
+  useEffect(() => {
+    api.get<FilterOptions>("/api/map/filters").then(setFilterOptions).catch(() => {});
+  }, []);
 
   return (
     <div className="relative h-[calc(100vh-12rem)] rounded-lg overflow-hidden border">
@@ -216,11 +213,19 @@ export default function CadastreMap() {
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
-        <ParcellesLoader onLoad={setParcelles} />
+        <ParcellesLoader onLoad={setParcelles} filters={filters} />
         {parcelles?.map((p) => (
           <ParcelleShape key={p.id} parcelle={p} />
         ))}
       </MapContainer>
+
+      <FilterSidebar
+        filters={filters}
+        onChange={setFilters}
+        options={filterOptions}
+        open={showFilters}
+        onToggle={() => setShowFilters((v) => !v)}
+      />
 
       {showLegend ? (
         <MapLegend onClose={() => setShowLegend(false)} />

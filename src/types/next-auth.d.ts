@@ -5,6 +5,7 @@ import type { AppRole } from "@/lib/auth";
 declare module "next-auth" {
   interface Session {
     user: {
+      id?: string;
       role: AppRole;
     } & DefaultSession["user"];
   }

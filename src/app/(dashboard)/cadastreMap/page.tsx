@@ -11,12 +11,12 @@ const CadastreMap = dynamic(() => import("@/components/map/CadastreMap"), {
 export default function CadastreMapPage() {
   return (
     <div className="space-y-4">
-      <div>
+      {/* <div>
         <h1 className="text-2xl font-bold">Plan Cadastral</h1>
         <p className="text-muted-foreground">
           Visualisation des parcelles rattachées aux entités — chargement par zone visible
         </p>
-      </div>
+      </div> */}
       <CadastreMap />
     </div>
   );

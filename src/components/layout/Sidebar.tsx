@@ -18,6 +18,7 @@ import {
   PanelLeftClose,
   TrendingUp,
   Upload,
+  Users,
 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -47,6 +48,7 @@ const links: NavItem[] = [
   { href: "/MatchingTool", icon: TrendingUp, label: "Matching" },
   { label: "Administration", type: "separator", minRole: "admin" },
   { href: "/import", icon: Upload, label: "Import", minRole: "admin" },
+  { href: "/admin/users", icon: Users, label: "Utilisateurs", minRole: "admin" },
 ];
 
 type SidebarProps = {
