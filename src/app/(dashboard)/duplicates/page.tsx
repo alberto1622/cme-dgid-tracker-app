@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { CheckCircle2, GitMerge, Search } from "lucide-react";
+import { CheckCircle2, Download, GitMerge, Search } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -23,12 +23,33 @@ type Entity = {
   denomination: string;
   ninea: string | null;
   type: string | null;
+  enseigne: string | null;
+  sigle: string | null;
   adresse: string | null;
+  localite: string | null;
+  region: string | null;
+  departement: string | null;
+  telephone: string | null;
+  telephoneMobile: string | null;
+  email: string | null;
+  formeJuridique: string | null;
+  activite: string | null;
+  secteurActivite: string | null;
+  centreFiscal: string | null;
+  regimeFiscal: string | null;
+  dateEnregistrement: string | null;
+  capital: string | null;
+  registreCommerce: string | null;
   presentCME: boolean | null;
   presentANSD: boolean | null;
   presentSIGTAS: boolean | null;
   presentSVLMOD: boolean | null;
   presentScraper: boolean | null;
+  status: string | null;
+  zone: string | null;
+  nombreBiens: number | null;
+  nombreParcelles: number | null;
+  valeurTotaleBiens: string | null;
 };
 
 export default function DuplicatesPage() {
@@ -57,12 +78,83 @@ export default function DuplicatesPage() {
 
   const toggleSelect = (id: number) => {
     setSelected((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : prev.length < 2 ? [...prev, id] : prev,
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
     );
+  };
+
+  const allSelected = results.length > 0 && selected.length === results.length;
+
+  const toggleSelectAll = () => {
+    setSelected(allSelected ? [] : results.map((e) => e.id));
   };
 
   const sourcesCount = (e: Entity) =>
     [e.presentCME, e.presentANSD, e.presentSIGTAS, e.presentSVLMOD, e.presentScraper].filter(Boolean).length;
+
+  const handleExport = () => {
+    const toExport = selected.length > 0
+      ? results.filter((e) => selected.includes(e.id))
+      : results;
+    if (toExport.length === 0) return;
+
+    const bool = (v: boolean | null) => (v ? "Oui" : "Non");
+    const headers = [
+      "ID", "Dénomination", "Enseigne", "Sigle", "NINEA", "Type", "Statut",
+      "Forme juridique", "Activité", "Secteur activité",
+      "Adresse", "Localité", "Département", "Région", "Zone",
+      "Téléphone", "Tél. mobile", "Email",
+      "Centre fiscal", "Régime fiscal", "Capital", "Registre commerce",
+      "Date enregistrement",
+      "Nb biens", "Nb parcelles", "Valeur totale biens",
+      "CME", "ANSD", "SIGTAS", "SVLMOD", "Web",
+    ];
+    const rows = toExport.map((e) => [
+      e.id,
+      e.denomination,
+      e.enseigne ?? "",
+      e.sigle ?? "",
+      e.ninea ?? "",
+      e.type ?? "",
+      e.status ?? "",
+      e.formeJuridique ?? "",
+      e.activite ?? "",
+      e.secteurActivite ?? "",
+      e.adresse ?? "",
+      e.localite ?? "",
+      e.departement ?? "",
+      e.region ?? "",
+      e.zone ?? "",
+      e.telephone ?? "",
+      e.telephoneMobile ?? "",
+      e.email ?? "",
+      e.centreFiscal ?? "",
+      e.regimeFiscal ?? "",
+      e.capital ?? "",
+      e.registreCommerce ?? "",
+      e.dateEnregistrement ?? "",
+      e.nombreBiens ?? "",
+      e.nombreParcelles ?? "",
+      e.valeurTotaleBiens ?? "",
+      bool(e.presentCME),
+      bool(e.presentANSD),
+      bool(e.presentSIGTAS),
+      bool(e.presentSVLMOD),
+      bool(e.presentScraper),
+    ]);
+
+    const csvContent = [headers, ...rows]
+      .map((row) => row.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(";"))
+      .join("\n");
+
+    const blob = new Blob(["\uFEFF" + csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `doublons_export_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success(`${toExport.length} entité(s) exportée(s)`);
+  };
 
   return (
     <div className="space-y-6">
@@ -105,9 +197,23 @@ export default function DuplicatesPage() {
 
       {results.length > 0 && (
         <Card>
-          <CardHeader>
-            <CardTitle>Résultats ({results.length})</CardTitle>
-            <CardDescription>Sélectionnez deux entités pour les comparer</CardDescription>
+          <CardHeader className="flex flex-row items-center justify-between">
+            <div>
+              <CardTitle>Résultats ({results.length})</CardTitle>
+              <CardDescription>
+                Sélectionnez des entités pour les comparer ou les exporter
+              </CardDescription>
+            </div>
+            <div className="flex gap-2">
+              <Button variant="outline" size="sm" onClick={toggleSelectAll}>
+                <CheckCircle2 className="h-4 w-4 mr-2" />
+                {allSelected ? "Tout désélectionner" : "Tout sélectionner"}
+              </Button>
+              <Button variant="outline" size="sm" onClick={handleExport}>
+                <Download className="h-4 w-4 mr-2" />
+                Exporter{selected.length > 0 ? ` (${selected.length})` : ""}
+              </Button>
+            </div>
           </CardHeader>
           <CardContent className="space-y-2">
             {results.map((entity) => {

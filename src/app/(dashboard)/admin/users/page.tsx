@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
 import { Trash2, Shield, UserPlus } from "lucide-react";
 
@@ -38,7 +38,7 @@ export default function AdminUsersPage() {
   });
   const [formError, setFormError] = useState("");
 
-  const fetchUsers = useCallback(async () => {
+  async function fetchUsers() {
     setLoading(true);
     try {
       const res = await fetch("/api/admin/users");
@@ -50,11 +50,12 @@ export default function AdminUsersPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }
 
   useEffect(() => {
     fetchUsers();
-  }, [fetchUsers]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();

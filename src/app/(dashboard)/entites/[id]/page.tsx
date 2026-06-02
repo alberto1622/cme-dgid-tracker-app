@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -9,6 +9,7 @@ import {
   Building2,
   CheckCircle,
   Database,
+  Download,
   FileText,
   History,
   Home,
@@ -16,6 +17,7 @@ import {
   Mail,
   MapPin,
   Phone,
+  Trash2,
   XCircle,
 } from "lucide-react";
 
@@ -117,7 +119,7 @@ export default function EntityDetailPage() {
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
 
-  const load = useCallback(async () => {
+  async function load() {
     if (!entityId) return;
     setLoading(true);
     try {
@@ -128,11 +130,32 @@ export default function EntityDetailPage() {
     } finally {
       setLoading(false);
     }
-  }, [entityId]);
+  }
 
   useEffect(() => {
     load();
-  }, [load]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [entityId]);
+
+  const handleDownloadReport = async (reportId: number) => {
+    try {
+      const res = await api.get<{ id: number; titre: string; type: string; createdAt: string; contenu: Record<string, unknown> }>(`/api/reports/${reportId}`);
+      const { generateReportPdf } = await import("@/lib/report-pdf");
+      await generateReportPdf(res);
+    } catch {
+      toast.error("Erreur lors du téléchargement");
+    }
+  };
+
+  const handleDeleteReport = async (reportId: number) => {
+    try {
+      await api.delete(`/api/reports/${reportId}`);
+      toast.success("Rapport supprimé");
+      await load();
+    } catch {
+      toast.error("Erreur lors de la suppression");
+    }
+  };
 
   const handleGenerateReport = async (type: "fiche_entite" | "inventaire_biens") => {
     setGenerating(true);
@@ -388,7 +411,26 @@ export default function EntityDetailPage() {
                         <p className="font-medium">{r.titre}</p>
                         <p className="text-sm text-muted-foreground">{new Date(r.createdAt).toLocaleString("fr-FR")}</p>
                       </div>
-                      <Badge variant="outline">{r.type}</Badge>
+                      <div className="flex items-center gap-2">
+                        <Badge variant="outline">{r.type}</Badge>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          title="Télécharger"
+                          onClick={() => handleDownloadReport(r.id)}
+                        >
+                          <Download className="h-4 w-4" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          title="Supprimer"
+                          className="text-destructive hover:text-destructive"
+                          onClick={() => handleDeleteReport(r.id)}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
                     </div>
                   ))}
                 </div>

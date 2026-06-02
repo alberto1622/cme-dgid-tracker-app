@@ -126,7 +126,7 @@ async function main() {
 
     console.log('Insertion entities...');
     await insertInBatches(entitiesRows, 'entities', async (batch) => {
-      await db.insert(entities).values(batch).onConflictDoNothing();
+      await db.insert(entities).values(batch as any).onConflictDoNothing();
     });
 
     // Réinitialiser la séquence sur le max(id)
@@ -165,7 +165,7 @@ async function main() {
 
     console.log('Insertion properties...');
     await insertInBatches(propertiesRows, 'properties', async (batch) => {
-      await db.insert(properties).values(batch).onConflictDoNothing();
+      await db.insert(properties).values(batch as any).onConflictDoNothing();
     });
 
     await db.execute(
@@ -203,7 +203,7 @@ async function main() {
 
     console.log('Insertion parcelles...');
     await insertInBatches(parcellesRows, 'parcelles', async (batch) => {
-      await db.insert(parcelles).values(batch).onConflictDoNothing();
+      await db.insert(parcelles).values(batch as any).onConflictDoNothing();
     });
 
     await db.execute(
@@ -224,7 +224,7 @@ async function main() {
       }));
       console.log('Insertion reports...');
       await insertInBatches(reportsRows, 'reports', async (batch) => {
-        await db.insert(reports).values(batch).onConflictDoNothing();
+        await db.insert(reports).values(batch as any).onConflictDoNothing();
       });
     }
 

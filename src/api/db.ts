@@ -229,6 +229,15 @@ export async function getReports() {
     .limit(100);
 }
 
+export async function getReportById(id: number) {
+  const [row] = await db.select().from(reports).where(eq(reports.id, id)).limit(1);
+  return row ?? null;
+}
+
+export async function deleteReport(id: number) {
+  await db.delete(reports).where(eq(reports.id, id));
+}
+
 export async function searchDoublons(query: string, searchBy: "denomination" | "ninea") {
   const term = `%${query}%`;
   const where = searchBy === "ninea"
@@ -240,12 +249,33 @@ export async function searchDoublons(query: string, searchBy: "denomination" | "
       denomination: entities.denomination,
       ninea: entities.ninea,
       type: entities.type,
+      enseigne: entities.enseigne,
+      sigle: entities.sigle,
       adresse: entities.adresse,
+      localite: entities.localite,
+      region: entities.region,
+      departement: entities.departement,
+      telephone: entities.telephone,
+      telephoneMobile: entities.telephoneMobile,
+      email: entities.email,
+      formeJuridique: entities.formeJuridique,
+      activite: entities.activite,
+      secteurActivite: entities.secteurActivite,
+      centreFiscal: entities.centreFiscal,
+      regimeFiscal: entities.regimeFiscal,
+      dateEnregistrement: entities.dateEnregistrement,
+      capital: entities.capital,
+      registreCommerce: entities.registreCommerce,
       presentCME: entities.presentCME,
       presentANSD: entities.presentANSD,
       presentSIGTAS: entities.presentSIGTAS,
       presentSVLMOD: entities.presentSVLMOD,
       presentScraper: entities.presentScraper,
+      status: entities.status,
+      zone: entities.zone,
+      nombreBiens: entities.nombreBiens,
+      nombreParcelles: entities.nombreParcelles,
+      valeurTotaleBiens: entities.valeurTotaleBiens,
     })
     .from(entities)
     .where(where)

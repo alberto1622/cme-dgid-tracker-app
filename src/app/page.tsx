@@ -38,8 +38,9 @@ export default async function HomePage() {
             Suivi consolidé des entités immobilières au Sénégal
           </h1>
           <p className="text-muted-foreground text-lg">
-            Croisement des données CME, ANSD, SIGTAS, SVLMOD et sources web pour identifier les
-            incohérences fiscales, les contribuables potentiels et cartographier le patrimoine.
+            Croisement des données CME, ANSD, SIGTAS, SVLMOD et sources web pour
+            identifier les incohérences fiscales, les contribuables potentiels
+            et cartographier le patrimoine.
           </p>
           <div className="flex justify-center gap-3 pt-2">
             <Link href={session ? "/dashboard" : "/login"}>
@@ -48,7 +49,7 @@ export default async function HomePage() {
                 <ArrowRight className="ml-2 h-4 w-4" />
               </Button>
             </Link>
-            <Link href="/map">
+            <Link href="/dashboard">
               <Button size="lg" variant="outline">
                 <Map className="mr-2 h-4 w-4" />
                 Voir la carte

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { toast } from "sonner";
@@ -96,7 +96,7 @@ export default function AlertsPage() {
   const [resolvedLoading, setResolvedLoading] = useState(true);
   const [notifyLoading, setNotifyLoading] = useState(false);
 
-  const loadPending = useCallback(async () => {
+  async function loadPending() {
     setPendingLoading(true);
     try {
       const data = await api.get<AlertItem[]>("/api/alerts" + buildQuery({ resolved: false, limit: 50 }));
@@ -106,9 +106,9 @@ export default function AlertsPage() {
     } finally {
       setPendingLoading(false);
     }
-  }, []);
+  }
 
-  const loadResolved = useCallback(async () => {
+  async function loadResolved() {
     setResolvedLoading(true);
     try {
       const data = await api.get<AlertItem[]>("/api/alerts" + buildQuery({ resolved: true, limit: 50 }));
@@ -118,12 +118,13 @@ export default function AlertsPage() {
     } finally {
       setResolvedLoading(false);
     }
-  }, []);
+  }
 
   useEffect(() => {
     loadPending();
     loadResolved();
-  }, [loadPending, loadResolved]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleResolve = async (id: number) => {
     try {
