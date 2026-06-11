@@ -11,6 +11,9 @@ export async function GET(request: NextRequest) {
       usage: sp.get("usage") ?? undefined,
       etat: sp.get("etat") ?? undefined,
       risque_fiscal: sp.get("risque_fiscal") ?? undefined,
+      has_nicad: sp.get("has_nicad") ?? undefined,
+      has_ninea: sp.get("has_ninea") ?? undefined,
+      search: sp.get("search") ?? undefined,
       limit: sp.has("limit") ? parseInt(sp.get("limit")!) : undefined,
       offset: sp.has("offset") ? parseInt(sp.get("offset")!) : undefined,
     });

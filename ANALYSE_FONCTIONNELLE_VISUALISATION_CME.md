@@ -34,16 +34,16 @@
 
 ### Cles de jointure
 
-| Relation | Cle | Type |
-|----------|-----|------|
-| dim_ansd -> dim_entreprise_cme | `numero_ninea` | 1:1 |
-| dim_entreprise_cme -> mart_data_smart_cme | `numero_ninea` | 1:1 |
-| dim_entreprise_cme -> dim_permis_construire | `numero_ninea` | 1:N |
-| dim_acteur_immo -> bridge_acteur_parcelle | `actor_id` | 1:N |
-| bridge_acteur_parcelle -> dim_parcelle | `nicad` | N:1 |
-| dim_parcelle -> dim_matrice_cadastrale | `nicad` | 1:N |
-| dim_permis_construire -> dim_parcelle | `nicad` | N:1 |
-| stg_acteurs_seed -> dim_parcelle | `nicad_principal` | N:1 |
+| Relation                                    | Cle               | Type |
+| ------------------------------------------- | ----------------- | ---- |
+| dim_ansd -> dim_entreprise_cme              | `numero_ninea`    | 1:1  |
+| dim_entreprise_cme -> mart_data_smart_cme   | `numero_ninea`    | 1:1  |
+| dim_entreprise_cme -> dim_permis_construire | `numero_ninea`    | 1:N  |
+| dim_acteur_immo -> bridge_acteur_parcelle   | `actor_id`        | 1:N  |
+| bridge_acteur_parcelle -> dim_parcelle      | `nicad`           | N:1  |
+| dim_parcelle -> dim_matrice_cadastrale      | `nicad`           | 1:N  |
+| dim_permis_construire -> dim_parcelle       | `nicad`           | N:1  |
+| stg_acteurs_seed -> dim_parcelle            | `nicad_principal` | N:1  |
 
 ---
 
@@ -172,6 +172,7 @@ ORDER BY nb_entreprises DESC;
 ```
 
 **Visualisations** :
+
 - Carte choroplethe par region (couleur = nb_entreprises ou score_risque_moyen)
 - Diagramme en barres empilees : entreprises par region colore par statut_fiscal
 - Tableau de bord avec KPI par region
@@ -195,6 +196,7 @@ ORDER BY nb_entreprises DESC;
 ```
 
 **Visualisations** :
+
 - Treemap : surface = nb_entreprises, couleur = score_risque_moyen
 - Donut chart : repartition des entreprises par macrosecteur
 
@@ -213,6 +215,7 @@ ORDER BY nb_entreprises DESC;
 ```
 
 **Visualisations** :
+
 - Heatmap : regime juridique x tranche de capital
 - Bar chart horizontal : formes juridiques triees par nb
 
@@ -237,6 +240,7 @@ ORDER BY score_risque_fraude;
 ```
 
 **Visualisations** :
+
 - Histogramme avec zones colorees par categorie (faible/moyen/eleve/critique)
 - Jauge globale : % d'entreprises a risque eleve ou critique
 
@@ -286,6 +290,7 @@ ORDER BY nb_alertes DESC;
 ```
 
 **Visualisations** :
+
 - KPI cards : nb alertes par type avec tendance
 - Tableau detaille des entreprises avec le plus d'alertes
 
@@ -345,6 +350,7 @@ WHERE geom IS NOT NULL;
 ```
 
 **Visualisations** :
+
 - Carte interactive (Leaflet/Mapbox) : polygones parcellaires colores par categorie_risque
 - Popup au clic : details entreprise + parcelle
 - Filtre par commune, statut_fiscal, categorie_risque
@@ -365,6 +371,7 @@ ORDER BY nb_parcelles DESC;
 ```
 
 **Visualisations** :
+
 - Bar chart : communes triees par nb_parcelles
 - Carte a bulles : taille = nb_parcelles, couleur = valeur_locative_totale
 
@@ -403,6 +410,7 @@ ORDER BY nb_liens DESC;
 ```
 
 **Visualisations** :
+
 - Donut chart : repartition des methodes de lien
 - Sankey : acteurs -> methode -> parcelles
 
@@ -429,6 +437,7 @@ ORDER BY annee_dossier, etat_simplifie;
 ```
 
 **Visualisations** :
+
 - Ligne temporelle empilee par etat
 - Area chart : evolution de la surface batie totale
 
@@ -455,6 +464,7 @@ WHERE geom IS NOT NULL;
 ```
 
 **Visualisations** :
+
 - Carte : polygones colores par type_travaux_simplifie
 - Points rouges pour flag_risque_fiscal = true
 - Cluster par commune
@@ -522,6 +532,7 @@ ORDER BY nb_acteurs DESC;
 ```
 
 **Visualisations** :
+
 - Stacked bar chart : types d'acteurs par source scraper
 - Radar chart : score de completude moyen par type
 
@@ -660,6 +671,7 @@ ORDER BY nb_acteurs DESC;
 ```
 
 **Visualisations** :
+
 - Diagramme UpSet : intersections entre sources
 - Venn diagram simplifie pour les 3 sources principales (ANSD, SIGTAS, SVL)
 
@@ -738,6 +750,7 @@ FROM public.mart_data_smart_cme;
 ```
 
 **Visualisation** : Dashboard avec :
+
 - Ligne 1 : 4 KPI cards (total entreprises, % conformes, score risque moyen, total parcelles)
 - Ligne 2 : Donut statut fiscal + Donut categorie risque
 - Ligne 3 : Barre alertes actives + compteur permis de construire
@@ -746,41 +759,73 @@ FROM public.mart_data_smart_cme;
 
 ## 4. Recapitulatif des visualisations
 
-| # | Fonctionnalite | Table/Vue source | Type de visualisation |
-|---|----------------|------------------|-----------------------|
-| 1 | Entreprises par region | mart_data_smart_cme | Carte choroplethe + bar chart |
-| 2 | Entreprises par secteur | mart_data_smart_cme | Treemap + donut |
-| 3 | Regime juridique x capital | mart_data_smart_cme | Heatmap |
-| 4 | Distribution score de risque | mart_data_smart_cme | Histogramme |
-| 5 | Matrice risque region x secteur | mart_data_smart_cme | Heatmap |
-| 6 | Alertes CME | mart_data_smart_cme | KPI cards + tableau |
-| 7 | Top entreprises a risque | mart_data_smart_cme | Tableau interactif |
-| 8 | Parcelles CME sur carte | v_entreprises_cme_parcelles | Carte PostGIS polygones |
-| 9 | Concentration parcellaire | v_entreprises_cme_parcelles | Bar chart + carte bulles |
-| 10 | Valeurs locatives | dim_parcelle | Box plots |
-| 11 | Methodes de liaison | bridge_acteur_parcelle | Donut + Sankey |
-| 12 | Evolution permis de construire | dim_permis_construire | Ligne temporelle |
-| 13 | Carte des permis | v_permis_sur_parcelles | Carte PostGIS polygones |
-| 14 | Type travaux x usage | dim_permis_construire | Heatmap |
-| 15 | Permis avec risque fiscal | dim_permis_construire | Tableau + KPI |
-| 16 | Acteurs par type et source | dim_acteur_immo | Stacked bar + radar |
-| 17 | Carte des acteurs | dim_acteur_immo | Carte a points cluster |
-| 18 | Acteurs lies aux parcelles | v_acteurs_sur_parcelles | Carte double couche |
-| 19 | Synthese matrice cadastrale | dim_matrice_cadastrale | KPI cards |
-| 20 | Revenus locatifs par quartier | dim_matrice_cadastrale | Bar chart horizontal |
-| 21 | Matrice cadastrale sur carte | v_matrice_cme_parcelles | Carte choroplethe |
-| 22 | Presence multi-sources | stg_acteurs_seed | UpSet diagram + bar chart |
-| 23 | Dashboard KPIs | mart_data_smart_cme | Dashboard synthetique |
+| #   | Fonctionnalite                  | Table/Vue source            | Type de visualisation         |
+| --- | ------------------------------- | --------------------------- | ----------------------------- |
+| 1   | Entreprises par region          | mart_data_smart_cme         | Carte choroplethe + bar chart |
+| 2   | Entreprises par secteur         | mart_data_smart_cme         | Treemap + donut               |
+| 3   | Regime juridique x capital      | mart_data_smart_cme         | Heatmap                       |
+| 4   | Distribution score de risque    | mart_data_smart_cme         | Histogramme                   |
+| 5   | Matrice risque region x secteur | mart_data_smart_cme         | Heatmap                       |
+| 6   | Alertes CME                     | mart_data_smart_cme         | KPI cards + tableau           |
+| 7   | Top entreprises a risque        | mart_data_smart_cme         | Tableau interactif            |
+| 8   | Parcelles CME sur carte         | v_entreprises_cme_parcelles | Carte PostGIS polygones       |
+| 9   | Concentration parcellaire       | v_entreprises_cme_parcelles | Bar chart + carte bulles      |
+| 10  | Valeurs locatives               | dim_parcelle                | Box plots                     |
+| 11  | Methodes de liaison             | bridge_acteur_parcelle      | Donut + Sankey                |
+| 12  | Evolution permis de construire  | dim_permis_construire       | Ligne temporelle              |
+| 13  | Carte des permis                | v_permis_sur_parcelles      | Carte PostGIS polygones       |
+| 14  | Type travaux x usage            | dim_permis_construire       | Heatmap                       |
+| 15  | Permis avec risque fiscal       | dim_permis_construire       | Tableau + KPI                 |
+| 16  | Acteurs par type et source      | dim_acteur_immo             | Stacked bar + radar           |
+| 17  | Carte des acteurs               | dim_acteur_immo             | Carte a points cluster        |
+| 18  | Acteurs lies aux parcelles      | v_acteurs_sur_parcelles     | Carte double couche           |
+| 19  | Synthese matrice cadastrale     | dim_matrice_cadastrale      | KPI cards                     |
+| 20  | Revenus locatifs par quartier   | dim_matrice_cadastrale      | Bar chart horizontal          |
+| 21  | Matrice cadastrale sur carte    | v_matrice_cme_parcelles     | Carte choroplethe             |
+| 22  | Presence multi-sources          | stg_acteurs_seed            | UpSet diagram + bar chart     |
+| 23  | Dashboard KPIs                  | mart_data_smart_cme         | Dashboard synthetique         |
 
 ---
 
 ## 5. Technologies recommandees
 
-| Composant | Options |
-|-----------|---------|
-| **Cartes geospatiales** | Leaflet.js / Mapbox GL / deck.gl (via v_*_parcelles + ST_AsGeoJSON) |
-| **Graphiques statistiques** | Apache ECharts / Plotly / Chart.js |
-| **Tableaux interactifs** | AG Grid / DataTables |
-| **Dashboarding** | Apache Superset (connexion directe PostgreSQL) / Metabase / Grafana |
-| **Backend API** | FastAPI + psycopg2 (requetes SQL ci-dessus) |
-| **Export** | CSV / Excel via pg_dump ou API |
+| Composant                   | Options                                                                |
+| --------------------------- | ---------------------------------------------------------------------- |
+| **Cartes geospatiales**     | Leaflet.js / Mapbox GL / deck.gl (via v\_\*\_parcelles + ST_AsGeoJSON) |
+| **Graphiques statistiques** | Apache ECharts / Plotly / Chart.js                                     |
+| **Tableaux interactifs**    | AG Grid / DataTables                                                   |
+| **Dashboarding**            | Apache Superset (connexion directe PostgreSQL) / Metabase / Grafana    |
+| **Backend API**             | FastAPI + psycopg2 (requetes SQL ci-dessus)                            |
+| **Export**                  | CSV / Excel via pg_dump ou API                                         |
+
+## 6. Schema relationnel du systeme CME
+
+```
+                                    dim_ansd
+                                  (registre NINEA)
+                                       |
+                                       v
+                              dim_entreprise_cme
+                            (vue 360 entreprise)
+                           /         |          \
+                          /          |           \
+                         v           v            v
+            bridge_acteur_parcelle  dim_permis_construire  stg_acteurs_seed
+            (lien acteur<->parcelle) (permis TELEDAC)     (registre historique)
+                    |                     |                      |
+                    v                     |                      |
+            dim_acteur_immo               |                      |
+            (acteurs scrapes)             |                      |
+                    \                     |                      /
+                     \                    v                     /
+                      +----------> dim_parcelle <-------------+
+                                   (cadastre NICAD)
+                                       |
+                                       v
+                              dim_matrice_cadastrale
+                             (locataires + biens RNIP)
+                                       |
+                                       v
+                              mart_data_smart_cme
+                          (scoring risque + alertes)
+```

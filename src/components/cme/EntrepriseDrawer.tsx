@@ -1,7 +1,16 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { X, MapPin, FileText, Building2, Users, Landmark, Download, Loader2 } from "lucide-react";
+import {
+  X,
+  MapPin,
+  FileText,
+  Building2,
+  Users,
+  Landmark,
+  Download,
+  Loader2,
+} from "lucide-react";
 import { toast } from "sonner";
 import { RiskBadge } from "./RiskBadge";
 import { FiscalBadge } from "./FiscalBadge";
@@ -46,11 +55,21 @@ export function EntrepriseDrawer({
       setLoading(true);
       try {
         const [p, pm, sig, svl, prem] = await Promise.all([
-          fetch(`/api/cme/entreprises/${entreprise.numero_ninea}/parcelles`).then((r) => (r.ok ? r.json() : [])),
-          fetch(`/api/cme/entreprises/${entreprise.numero_ninea}/permis`).then((r) => (r.ok ? r.json() : [])),
-          fetch(`/api/cme/entreprises/${entreprise.numero_ninea}/sigtas`).then((r) => (r.ok ? r.json() : null)),
-          fetch(`/api/cme/entreprises/${entreprise.numero_ninea}/svl`).then((r) => (r.ok ? r.json() : [])),
-          fetch(`/api/cme/entreprises/${entreprise.numero_ninea}/prematrice`).then((r) => (r.ok ? r.json() : [])),
+          fetch(
+            `/api/cme/entreprises/${entreprise.numero_ninea}/parcelles`,
+          ).then((r) => (r.ok ? r.json() : [])),
+          fetch(`/api/cme/entreprises/${entreprise.numero_ninea}/permis`).then(
+            (r) => (r.ok ? r.json() : []),
+          ),
+          fetch(`/api/cme/entreprises/${entreprise.numero_ninea}/sigtas`).then(
+            (r) => (r.ok ? r.json() : null),
+          ),
+          fetch(`/api/cme/entreprises/${entreprise.numero_ninea}/svl`).then(
+            (r) => (r.ok ? r.json() : []),
+          ),
+          fetch(
+            `/api/cme/entreprises/${entreprise.numero_ninea}/prematrice`,
+          ).then((r) => (r.ok ? r.json() : [])),
         ]);
         if (!cancelled) {
           setParcelles(p);
@@ -72,7 +91,9 @@ export function EntrepriseDrawer({
       }
     })();
 
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [entreprise]);
 
   const handleGeneratePdf = async () => {
@@ -151,7 +172,7 @@ export function EntrepriseDrawer({
 
         <div className="p-4 space-y-5">
           {/* Score + Capital */}
-          <div className="gap-3">
+          <div className="flex flex-col gap-3">
             {/* <div className="bg-muted/50 rounded-lg p-3">
               <p className="text-xs text-muted-foreground">
                 Score risque fraude
@@ -180,6 +201,21 @@ export function EntrepriseDrawer({
                 />
               </div>
             </div> */}
+            {/* Actions */}
+            <div className="flex gap-2 pt-2 border-t">
+              <button
+                onClick={handleGeneratePdf}
+                disabled={generating || loading}
+                className="flex items-center justify-center gap-2 flex-1 bg-primary text-primary-foreground rounded-lg px-3 py-2 text-sm font-medium hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {generating ? (
+                  <Loader2 size={14} className="animate-spin" />
+                ) : (
+                  <Download size={14} />
+                )}
+                {generating ? "Génération..." : "Télécharger rapport PDF"}
+              </button>
+            </div>
             <div className="bg-muted/50 rounded-lg p-3 w-full">
               <p className="text-xs text-muted-foreground">Capital social</p>
               <p
@@ -356,7 +392,7 @@ export function EntrepriseDrawer({
             {loading ? (
               <p className="text-xs text-muted-foreground">Chargement...</p>
             ) : svlDetails.length > 0 ? (
-              <div className="max-h-56 overflow-auto border rounded">
+              <div className="max-h-72 overflow-auto border rounded">
                 <table className="w-full text-xs">
                   <thead className="bg-muted/50 sticky top-0">
                     <tr>
@@ -366,42 +402,139 @@ export function EntrepriseDrawer({
                         Effectif
                       </th>
                       <th className="text-right px-2 py-1 font-medium">
-                        Salaires SN
+                        Sal. SN
                       </th>
                       <th className="text-right px-2 py-1 font-medium">
-                        Salaires ETR
+                        Sal. ETR
                       </th>
                       <th className="text-right px-2 py-1 font-medium">
-                        Montant annuel
-                      </th>
-                      <th className="text-left px-2 py-1 font-medium">
-                        NICAD immeuble
+                        Montant
                       </th>
                     </tr>
                   </thead>
                   <tbody>
                     {svlDetails.map((sv, i) => (
-                      <tr key={i} className="border-t hover:bg-muted/30">
-                        <td className="px-2 py-1">{sv.annee ?? "—"}</td>
-                        <td className="px-2 py-1">{sv.trimestre ?? "—"}</td>
-                        <td className="px-2 py-1 text-right">
-                          {sv.effectif_total != null
-                            ? fmtNb(sv.effectif_total)
-                            : "—"}
-                        </td>
-                        <td className="px-2 py-1 text-right font-mono">
-                          {fmtFcfa(sv.salaire_total_senegalais_fcfa)}
-                        </td>
-                        <td className="px-2 py-1 text-right font-mono">
-                          {fmtFcfa(sv.salaire_total_etrangers_fcfa)}
-                        </td>
-                        <td className="px-2 py-1 text-right font-mono">
-                          {fmtFcfa(sv.montant_annuel_fcfa)}
-                        </td>
-                        <td className="px-2 py-1 font-mono">
-                          {sv.nicad_immeuble || "—"}
-                        </td>
-                      </tr>
+                      <>
+                        <tr
+                          key={`sv-${i}`}
+                          className="border-t hover:bg-muted/30"
+                        >
+                          <td className="px-2 py-1">{sv.annee ?? "—"}</td>
+                          <td className="px-2 py-1" title={sv.trimestre_desc ?? undefined}>{sv.trimestre_desc ?? sv.trimestre ?? "—"}</td>
+                          <td className="px-2 py-1 text-right">
+                            {sv.effectif_total != null
+                              ? fmtNb(sv.effectif_total)
+                              : "—"}
+                          </td>
+                          <td className="px-2 py-1 text-right font-mono">
+                            {fmtFcfa(sv.salaire_total_senegalais_fcfa)}
+                          </td>
+                          <td className="px-2 py-1 text-right font-mono">
+                            {fmtFcfa(sv.salaire_total_etrangers_fcfa)}
+                          </td>
+                          <td className="px-2 py-1 text-right font-mono">
+                            {fmtFcfa(sv.montant_annuel_fcfa)}
+                          </td>
+                        </tr>
+                        <tr
+                          key={`sv-det-${i}`}
+                          className="bg-muted/20 text-muted-foreground"
+                        >
+                          <td colSpan={6} className="px-2 pb-1.5 pt-0">
+                            <div className="flex flex-wrap gap-x-4 gap-y-0.5">
+                              {sv.nom_complet && (
+                                <span>
+                                  <span className="font-medium text-foreground">
+                                    Nom :
+                                  </span>{" "}
+                                  {sv.nom_complet}
+                                </span>
+                              )}
+                              {sv.centre_desc && (
+                                <span>
+                                  <span className="font-medium text-foreground">
+                                    Centre :
+                                  </span>{" "}
+                                  {sv.centre_desc}
+                                </span>
+                              )}
+                              {sv.adresse && (
+                                <span>
+                                  <span className="font-medium text-foreground">
+                                    Adresse :
+                                  </span>{" "}
+                                  {sv.adresse}
+                                </span>
+                              )}
+                              {sv.nicad_immeuble && (
+                                <span>
+                                  <span className="font-medium text-foreground">
+                                    NICAD :
+                                  </span>{" "}
+                                  <span className="font-mono">
+                                    {sv.nicad_immeuble}
+                                  </span>
+                                </span>
+                              )}
+                              {sv.adresse_immeuble && (
+                                <span>
+                                  <span className="font-medium text-foreground">
+                                    Adr. immeuble :
+                                  </span>{" "}
+                                  {sv.adresse_immeuble}
+                                </span>
+                              )}
+                              {sv.usage_desc && (
+                                <span>
+                                  <span className="font-medium text-foreground">Usage :</span>{" "}
+                                  {sv.usage_desc}
+                                </span>
+                              )}
+                              {sv.montant_habitation_fcfa != null && (
+                                <span>
+                                  <span className="font-medium text-foreground">Mont. habitation :</span>{" "}
+                                  <span className="font-mono">{fmtFcfa(sv.montant_habitation_fcfa)}</span>
+                                </span>
+                              )}
+                              {sv.ninea_proprietaire && (
+                                <span>
+                                  <span className="font-medium text-foreground">NINEA propr. :</span>{" "}
+                                  <span className="font-mono">{sv.ninea_proprietaire}</span>
+                                </span>
+                              )}
+                              {sv.denomination_proprietaire && (
+                                <span>
+                                  <span className="font-medium text-foreground">
+                                    Propriétaire :
+                                  </span>{" "}
+                                  {sv.denomination_proprietaire}
+                                </span>
+                              )}
+                              {sv.quartier_proprietaire && (
+                                <span>
+                                  <span className="font-medium text-foreground">Quartier propr. :</span>{" "}
+                                  {sv.quartier_proprietaire}
+                                </span>
+                              )}
+                              {sv.adresse_proprietaire && (
+                                <span>
+                                  <span className="font-medium text-foreground">
+                                    Adr. propr. :
+                                  </span>{" "}
+                                  {sv.adresse_proprietaire}
+                                </span>
+                              )}
+                              {sv.date_enregistrement && (
+                                <span>
+                                  <span className="font-medium text-foreground">Enregistré le :</span>{" "}
+                                  {sv.date_enregistrement}
+                                  {sv.heure_enregistrement && ` à ${sv.heure_enregistrement}`}
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      </>
                     ))}
                   </tbody>
                 </table>
@@ -427,41 +560,63 @@ export function EntrepriseDrawer({
                   <thead className="bg-muted/50 sticky top-0">
                     <tr>
                       <th className="text-left px-2 py-1 font-medium">NICAD</th>
-                      <th className="text-left px-2 py-1 font-medium">Annee</th>
+                      <th className="text-left px-2 py-1 font-medium">Imp.</th>
+                      <th className="text-left px-2 py-1 font-medium">Émis.</th>
                       <th className="text-right px-2 py-1 font-medium">VL</th>
-                      <th className="text-right px-2 py-1 font-medium">
-                        Base impot
-                      </th>
-                      <th className="text-right px-2 py-1 font-medium">
-                        Montant impot
-                      </th>
-                      <th className="text-left px-2 py-1 font-medium">
-                        Rubrique
-                      </th>
+                      <th className="text-right px-2 py-1 font-medium">Base</th>
+                      <th className="text-right px-2 py-1 font-medium">Impôt</th>
+                      <th className="text-left px-2 py-1 font-medium">Rubrique</th>
                     </tr>
                   </thead>
                   <tbody>
                     {prematriceDetails.map((pm, i) => (
-                      <tr key={i} className="border-t hover:bg-muted/30">
-                        <td className="px-2 py-1 font-mono">
-                          {pm.nicad || "—"}
-                        </td>
-                        <td className="px-2 py-1">
-                          {pm.annee_imposition ?? "—"}
-                        </td>
-                        <td className="px-2 py-1 text-right font-mono">
-                          {fmtFcfa(pm.valeur_locative_fcfa)}
-                        </td>
-                        <td className="px-2 py-1 text-right font-mono">
-                          {fmtFcfa(pm.base_impot_fcfa)}
-                        </td>
-                        <td className="px-2 py-1 text-right font-mono">
-                          {fmtFcfa(pm.montant_impot_fcfa)}
-                        </td>
-                        <td className="px-2 py-1 max-w-30 truncate">
-                          {pm.libelle_rubrique || "—"}
-                        </td>
-                      </tr>
+                      <>
+                        <tr key={`pm-${i}`} className="border-t hover:bg-muted/30">
+                          <td className="px-2 py-1 font-mono">{pm.nicad || "—"}</td>
+                          <td className="px-2 py-1">{pm.annee_imposition ?? "—"}</td>
+                          <td className="px-2 py-1">{pm.annee_emission ?? "—"}</td>
+                          <td className="px-2 py-1 text-right font-mono">{fmtFcfa(pm.valeur_locative_fcfa)}</td>
+                          <td className="px-2 py-1 text-right font-mono">{fmtFcfa(pm.base_impot_fcfa)}</td>
+                          <td className="px-2 py-1 text-right font-mono">{fmtFcfa(pm.montant_impot_fcfa)}</td>
+                          <td className="px-2 py-1 max-w-30 truncate">{pm.libelle_rubrique || "—"}</td>
+                        </tr>
+                        <tr key={`pm-det-${i}`} className="bg-muted/20 text-muted-foreground">
+                          <td colSpan={7} className="px-2 pb-1.5 pt-0">
+                            <div className="flex flex-wrap gap-x-4 gap-y-0.5">
+                              {pm.libelle_centre && (
+                                <span>
+                                  <span className="font-medium text-foreground">Centre :</span>{" "}
+                                  {pm.libelle_centre}
+                                </span>
+                              )}
+                              {pm.libelle_localite && (
+                                <span>
+                                  <span className="font-medium text-foreground">Localité :</span>{" "}
+                                  {pm.libelle_localite}
+                                </span>
+                              )}
+                              {pm.nom_complet_contribuable && (
+                                <span>
+                                  <span className="font-medium text-foreground">Contribuable :</span>{" "}
+                                  {pm.nom_complet_contribuable}
+                                </span>
+                              )}
+                              {pm.profession && (
+                                <span>
+                                  <span className="font-medium text-foreground">Profession :</span>{" "}
+                                  {pm.profession}
+                                </span>
+                              )}
+                              {pm.adresse_contribuable && (
+                                <span>
+                                  <span className="font-medium text-foreground">Adresse :</span>{" "}
+                                  {pm.adresse_contribuable}
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      </>
                     ))}
                   </tbody>
                 </table>
@@ -471,22 +626,6 @@ export function EntrepriseDrawer({
                 Aucun bien prematrice
               </p>
             )}
-          </div>
-
-          {/* Actions */}
-          <div className="flex gap-2 pt-2 border-t">
-            <button
-              onClick={handleGeneratePdf}
-              disabled={generating || loading}
-              className="flex items-center justify-center gap-2 flex-1 bg-primary text-primary-foreground rounded-lg px-3 py-2 text-sm font-medium hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {generating ? (
-                <Loader2 size={14} className="animate-spin" />
-              ) : (
-                <Download size={14} />
-              )}
-              {generating ? "Génération..." : "Télécharger rapport PDF"}
-            </button>
           </div>
         </div>
       </div>

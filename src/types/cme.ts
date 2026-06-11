@@ -161,32 +161,83 @@ export interface SvlDeclaration {
   ninea: string;
   annee: number | null;
   trimestre: number | null;
+  trimestre_desc: string | null;
   effectif_total: number | null;
   salaire_total_senegalais_fcfa: number | null;
   salaire_total_etrangers_fcfa: number | null;
   montant_annuel_fcfa: number | null;
+  montant_habitation_fcfa: number | null;
   nicad_immeuble: string | null;
+  nom_complet: string | null;
+  centre_desc: string | null;
+  adresse: string | null;
+  adresse_immeuble: string | null;
+  usage_desc: string | null;
+  ninea_proprietaire: string | null;
+  denomination_proprietaire: string | null;
+  quartier_proprietaire: string | null;
+  adresse_proprietaire: string | null;
+  date_enregistrement: string | null;
+  heure_enregistrement: string | null;
 }
 
 export interface PrematriceItem {
   ninea: string;
   nicad: string | null;
+  libelle_centre: string | null;
+  libelle_localite: string | null;
   annee_imposition: number | null;
+  annee_emission: number | null;
+  nom_complet_contribuable: string | null;
+  profession: string | null;
+  adresse_contribuable: string | null;
   valeur_locative_fcfa: number | null;
   base_impot_fcfa: number | null;
   montant_impot_fcfa: number | null;
   libelle_rubrique: string | null;
 }
 
+export interface Locataire {
+  id_locataire: string | null;
+  nom_complet_locataire: string | null;
+  type_occupant: string | null;
+  loyer_annuel_locataire_fcfa: number | null;
+  nombre_pieces_locataire: number | null;
+  activite_economique_locataire: string | null;
+  type_bien: string | null;
+  usage: string | null;
+  date_signature_contrat: string | null;
+  type_contrat: string | null;
+}
+
 export interface CmeParcelle {
   nicad: string;
   commune: string;
+  region: string | null;
+  quartier: string | null;
   surface_parcelle_m2: number | null;
   valeur_locative_fcfa: number | null;
+  valeur_locative_retenue_fcfa: number | null;
+  type_parcelle: string | null;
   statut_fiscal: string;
   categorie_risque: string;
   score_risque_fraude: number | null;
+  titulaire: string | null;
+  occupant: string | null;
+  cni_proprietaire: string | null;
+  ninea_proprietaire: string | null;
+  raison_sociale_proprietaire: string | null;
+  activite_proprietaire: string | null;
+  nb_biens: number | null;
+  nb_locataires: number | null;
+  total_loyers_fcfa: number | null;
+  est_copropriete: boolean | null;
+  nombre_lots_copropriete: number | null;
+  a_matrice: boolean | null;
+  a_ninea_proprietaire: boolean | null;
+  score_completude_parcelle: number | null;
   geometry_geojson: string | null;
+  locataires: Locataire[];
 }
 
 export interface CmePermis {

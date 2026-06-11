@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
+import { useSearchParams } from "next/navigation";
 import { Search, Download } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent } from "@/components/ui/card";
@@ -33,6 +34,8 @@ function cellClassName(format?: JoinColumnDef["format"]): string {
 }
 
 export default function EntreprisesPage() {
+  const searchParams = useSearchParams();
+
   const [entreprises, setEntreprises] = useState<CmeEntreprise[]>([]);
   const [filters, setFilters] = useState<CmeFilters>({
     regions: [],
@@ -47,10 +50,12 @@ export default function EntreprisesPage() {
   const [selected, setSelected] = useState<CmeEntreprise | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
 
-  // Filter state
-  const [search, setSearch] = useState("");
+  // Filter state — initialise depuis l'URL si présente
+  const [search, setSearch] = useState(searchParams.get("search") ?? "");
   const [region, setRegion] = useState("");
   const [secteur, setSecteur] = useState("");
+  const [hasNicad, setHasNicad] = useState("");
+  const [hasNineaProprietaire, setHasNineaProprietaire] = useState("");
 
   // Join panel state
   const [panelOpen, setPanelOpen] = useState(false);
@@ -79,6 +84,8 @@ export default function EntreprisesPage() {
         search,
         region,
         secteur,
+        has_nicad: hasNicad || undefined,
+        has_ninea_proprietaire: hasNineaProprietaire || undefined,
         limit: LIMIT,
         offset: page * LIMIT,
       };
@@ -106,7 +113,7 @@ export default function EntreprisesPage() {
     return () => {
       cancelled = true;
     };
-  }, [search, region, secteur, page, selectedTables, joinKeys]);
+  }, [search, region, secteur, hasNicad, hasNineaProprietaire, page, selectedTables, joinKeys]);
 
   useEffect(() => {
     fetch("/api/cme/filters")
@@ -146,6 +153,8 @@ export default function EntreprisesPage() {
         search,
         region,
         secteur,
+        has_nicad: hasNicad || undefined,
+        has_ninea_proprietaire: hasNineaProprietaire || undefined,
         limit: 100_000,
         offset: 0,
       };
@@ -317,19 +326,31 @@ export default function EntreprisesPage() {
             label="Région"
             value={region}
             options={filters.regions.map((r) => ({ value: r, label: r }))}
-            onChange={(v) => {
-              setRegion(v);
-              setPage(0);
-            }}
+            onChange={(v) => { setRegion(v); setPage(0); }}
           />
           <FilterChip
             label="Secteur"
             value={secteur}
             options={filters.secteurs.map((s) => ({ value: s, label: s }))}
-            onChange={(v) => {
-              setSecteur(v);
-              setPage(0);
-            }}
+            onChange={(v) => { setSecteur(v); setPage(0); }}
+          />
+          <FilterChip
+            label="NICAD"
+            value={hasNicad}
+            options={[
+              { value: "true",  label: "Avec parcelles" },
+              { value: "false", label: "Sans parcelles" },
+            ]}
+            onChange={(v) => { setHasNicad(v); setPage(0); }}
+          />
+          <FilterChip
+            label="NINEA propr."
+            value={hasNineaProprietaire}
+            options={[
+              { value: "true",  label: "NINEA propriétaire" },
+              { value: "false", label: "Non propriétaire" },
+            ]}
+            onChange={(v) => { setHasNineaProprietaire(v); setPage(0); }}
           />
 
           <span className="ml-auto text-xs text-muted-foreground">

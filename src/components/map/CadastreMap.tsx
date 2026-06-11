@@ -135,7 +135,7 @@ function ParcelleShape({ parcelle }: { parcelle: ParcelleData }) {
           )}
         </div>
         <h3 className="font-semibold text-base mb-2">
-          {parcelle.entityDenomination || parcelle.proprietaire || "Propriétaire inconnu"}
+          {parcelle.entityDenomination || parcelle.proprietaire || "—"}
         </h3>
         {parcelle.nicad && (
           <p className="text-xs">

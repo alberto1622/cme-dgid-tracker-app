@@ -14,7 +14,13 @@ interface DonutProps {
   centerValue?: string;
 }
 
-export function Donut({ data, size = 160, thickness = 24, centerLabel, centerValue }: DonutProps) {
+export function Donut({
+  data,
+  size = 220,
+  thickness = 45,
+  centerLabel,
+  centerValue,
+}: DonutProps) {
   const total = data.reduce((s, d) => s + d.value, 0);
   if (!total) return null;
   const r = (size - thickness) / 2;
@@ -49,12 +55,23 @@ export function Donut({ data, size = 160, thickness = 24, centerLabel, centerVal
       {(centerLabel || centerValue) && (
         <g>
           {centerValue && (
-            <text x={c} y={c - 4} textAnchor="middle" className="fill-foreground text-lg font-bold" style={{ fontFamily: "var(--font-serif)" }}>
+            <text
+              x={c}
+              y={c - 4}
+              textAnchor="middle"
+              className="fill-foreground text-lg font-bold"
+              style={{ fontFamily: "var(--font-serif)" }}
+            >
               {centerValue}
             </text>
           )}
           {centerLabel && (
-            <text x={c} y={c + 14} textAnchor="middle" className="fill-muted-foreground text-[10px]">
+            <text
+              x={c}
+              y={c + 14}
+              textAnchor="middle"
+              className="fill-muted-foreground text-[10px]"
+            >
               {centerLabel}
             </text>
           )}
@@ -69,13 +86,17 @@ interface DonutWithLegendProps extends DonutProps {
 }
 
 export function DonutWithLegend({ className, ...props }: DonutWithLegendProps) {
+  const isColumn = className?.includes("flex-col");
   return (
     <div className={`flex items-center gap-6 ${className ?? ""}`}>
       <Donut {...props} />
-      <div className="space-y-2">
+      <div className={`space-y-2 ${isColumn ? "w-full" : ""}`}>
         {props.data.map((seg, i) => (
           <div key={i} className="flex items-center gap-2 text-sm">
-            <span className="w-3 h-3 rounded-full shrink-0" style={{ background: seg.color }} />
+            <span
+              className="w-3 h-3 rounded-full shrink-0"
+              style={{ background: seg.color }}
+            />
             <span className="text-muted-foreground">{seg.label}</span>
             <span className="font-semibold ml-auto">{seg.value}</span>
           </div>

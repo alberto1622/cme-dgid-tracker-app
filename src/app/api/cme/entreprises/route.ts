@@ -35,6 +35,8 @@ export async function GET(request: NextRequest) {
       search: sp.get("search") ?? undefined,
       region: sp.get("region") ?? undefined,
       secteur: sp.get("secteur") ?? undefined,
+      has_nicad: sp.get("has_nicad") ?? undefined,
+      has_ninea_proprietaire: sp.get("has_ninea_proprietaire") ?? undefined,
       sort: sp.get("sort") ?? undefined,
       order: (sp.get("order") as "asc" | "desc") ?? undefined,
       limit: sp.has("limit") ? parseInt(sp.get("limit")!) : undefined,

@@ -136,15 +136,20 @@ export async function generateReportPdf(report: {
   }
 
   function kvRow(label: string, value: string, alt = false) {
-    checkPage(7);
-    if (alt) { doc.setFillColor(...COLORS.rowAlt); doc.rect(MARGIN, y, CONTENT_W, 6.5, "F"); }
     doc.setFont("helvetica", "normal");
     doc.setFontSize(8.5);
+    const lines = doc.splitTextToSize(value, CONTENT_W - 57) as string[];
+    const lineH = 4.5;
+    const rowH = Math.max(6.5, lines.length * lineH + 2);
+    checkPage(rowH);
+    if (alt) { doc.setFillColor(...COLORS.rowAlt); doc.rect(MARGIN, y, CONTENT_W, rowH, "F"); }
     doc.setTextColor(...COLORS.muted);
     doc.text(label, MARGIN + 2, y + 4.2);
     doc.setTextColor(...COLORS.text);
-    doc.text(value, MARGIN + 55, y + 4.2, { maxWidth: CONTENT_W - 57 });
-    y += 6.5;
+    lines.forEach((line, li) => {
+      doc.text(line, MARGIN + 55, y + 4.2 + li * lineH);
+    });
+    y += rowH;
   }
 
   function kv2Grid(pairs: [string, string][]) {
@@ -418,15 +423,20 @@ export async function generateEntrepriseReportPdf(
   }
 
   function kvRow(label: string, value: string, alt = false) {
-    checkPage(7);
-    if (alt) { doc.setFillColor(...COLORS.rowAlt); doc.rect(MARGIN, y, CONTENT_W, 6.5, "F"); }
     doc.setFont("helvetica", "normal");
     doc.setFontSize(8.5);
+    const lines = doc.splitTextToSize(value, CONTENT_W - 57) as string[];
+    const lineH = 4.5;
+    const rowH = Math.max(6.5, lines.length * lineH + 2);
+    checkPage(rowH);
+    if (alt) { doc.setFillColor(...COLORS.rowAlt); doc.rect(MARGIN, y, CONTENT_W, rowH, "F"); }
     doc.setTextColor(...COLORS.muted);
     doc.text(label, MARGIN + 2, y + 4.2);
     doc.setTextColor(...COLORS.text);
-    doc.text(value, MARGIN + 55, y + 4.2, { maxWidth: CONTENT_W - 57 });
-    y += 6.5;
+    lines.forEach((line, li) => {
+      doc.text(line, MARGIN + 55, y + 4.2 + li * lineH);
+    });
+    y += rowH;
   }
 
   function tableHeader(cols: { label: string; x: number; w: number }[]) {
@@ -501,23 +511,92 @@ export async function generateEntrepriseReportPdf(
   if (parcelles.length > 0) {
     sectionTitle(`Parcelles NICAD (${parcelles.length})`);
     const cols = [
-      { label: "NICAD", x: MARGIN, w: 50 },
-      { label: "Commune", x: MARGIN + 50, w: 50 },
-      { label: "Surface (m²)", x: MARGIN + 100, w: 32 },
-      { label: "Valeur locative", x: MARGIN + 132, w: 50 },
+      { label: "NICAD",       x: MARGIN,       w: 42 },
+      { label: "Commune",     x: MARGIN + 42,  w: 30 },
+      { label: "Type",        x: MARGIN + 72,  w: 22 },
+      { label: "Surface m²",  x: MARGIN + 94,  w: 26 },
+      { label: "VL retenue",  x: MARGIN + 120, w: 35 },
+      { label: "Loc.",        x: MARGIN + 155, w: 15 },
+      { label: "Compl.",      x: MARGIN + 170, w: 12 },
     ];
     tableHeader(cols);
+
     parcelles.forEach((p, i) => {
-      checkPage(7);
+      const locataires = Array.isArray(p.locataires) ? p.locataires : [];
+      // ── main row ──
+      checkPage(14);
       if (i % 2 === 1) { doc.setFillColor(...COLORS.rowAlt); doc.rect(MARGIN, y, CONTENT_W, 6.5, "F"); }
       doc.setFont("helvetica", "normal");
       doc.setFontSize(7.5);
       doc.setTextColor(...COLORS.text);
       doc.text(fmt(p.nicad), cols[0].x + 1.5, y + 4.2, { maxWidth: cols[0].w - 2 });
       doc.text(fmt(p.commune), cols[1].x + 1.5, y + 4.2, { maxWidth: cols[1].w - 2 });
-      doc.text(p.surface_parcelle_m2 != null ? fmtNum(p.surface_parcelle_m2) : "—", cols[2].x + 1.5, y + 4.2, { maxWidth: cols[2].w - 2 });
-      doc.text(p.valeur_locative_fcfa != null ? fmtNum(p.valeur_locative_fcfa) + " F" : "—", cols[3].x + 1.5, y + 4.2, { maxWidth: cols[3].w - 2 });
+      doc.text(fmt(p.type_parcelle), cols[2].x + 1.5, y + 4.2, { maxWidth: cols[2].w - 2 });
+      doc.text(p.surface_parcelle_m2 != null ? fmtNum(p.surface_parcelle_m2) : "—", cols[3].x + 1.5, y + 4.2, { maxWidth: cols[3].w - 2 });
+      doc.text(p.valeur_locative_retenue_fcfa != null ? fmtNum(p.valeur_locative_retenue_fcfa) : p.valeur_locative_fcfa != null ? fmtNum(p.valeur_locative_fcfa) : "—", cols[4].x + 1.5, y + 4.2, { maxWidth: cols[4].w - 2 });
+      doc.text(p.nb_locataires != null ? String(p.nb_locataires) : "—", cols[5].x + 1.5, y + 4.2);
+      doc.text(p.score_completude_parcelle != null ? String(p.score_completude_parcelle) : "—", cols[6].x + 1.5, y + 4.2);
       y += 6.5;
+
+      // ── propriétaire sub-row ──
+      const propDetails: string[] = [];
+      if (p.titulaire) propDetails.push(`Titulaire: ${p.titulaire}`);
+      if (p.occupant) propDetails.push(`Occupant: ${p.occupant}`);
+      if (p.raison_sociale_proprietaire) propDetails.push(`Propr: ${p.raison_sociale_proprietaire}`);
+      if (p.ninea_proprietaire) propDetails.push(`NINEA: ${p.ninea_proprietaire}`);
+      if (p.cni_proprietaire) propDetails.push(`CNI: ${p.cni_proprietaire}`);
+      if (p.activite_proprietaire) propDetails.push(`Activité: ${p.activite_proprietaire}`);
+      if (p.est_copropriete) propDetails.push(`Copropriété (${p.nombre_lots_copropriete ?? "?"} lots)`);
+      if (p.total_loyers_fcfa != null) propDetails.push(`Loyers tot: ${fmtNum(p.total_loyers_fcfa)} F`);
+      if (p.region) propDetails.push(`Région: ${p.region}`);
+      if (p.quartier) propDetails.push(`Quartier: ${p.quartier}`);
+      if (propDetails.length > 0) {
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(6.5);
+        const lines = doc.splitTextToSize(propDetails.join("   ·   "), CONTENT_W - 4) as string[];
+        const lineH = 3.2;
+        const subH = lines.length * lineH + 2;
+        checkPage(subH);
+        doc.setFillColor(...COLORS.headerBg);
+        doc.rect(MARGIN, y, CONTENT_W, subH, "F");
+        doc.setTextColor(...COLORS.muted);
+        lines.forEach((line, li) => doc.text(line, MARGIN + 2, y + 2.5 + li * lineH));
+        y += subH;
+      }
+
+      // ── locataires sub-rows ──
+      if (locataires.length > 0) {
+        const locCols = [
+          { label: "Locataire",  x: MARGIN + 4,  w: 55 },
+          { label: "Type",       x: MARGIN + 59, w: 28 },
+          { label: "Activité",   x: MARGIN + 87, w: 48 },
+          { label: "Loyer ann.", x: MARGIN + 135, w: 30 },
+          { label: "Pièces",    x: MARGIN + 165, w: 17 },
+        ];
+        checkPage(8);
+        doc.setFillColor(...COLORS.primary);
+        doc.rect(MARGIN + 2, y, CONTENT_W - 2, 5.5, "F");
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(6.5);
+        doc.setTextColor(...COLORS.gold);
+        locCols.forEach((c) => doc.text(c.label, c.x + 1, y + 3.8));
+        y += 5.5;
+
+        locataires.forEach((loc, li) => {
+          checkPage(6);
+          if (li % 2 === 0) { doc.setFillColor(250, 248, 244); doc.rect(MARGIN + 2, y, CONTENT_W - 2, 5.5, "F"); }
+          doc.setFont("helvetica", "normal");
+          doc.setFontSize(6.5);
+          doc.setTextColor(...COLORS.text);
+          doc.text(fmt(loc.nom_complet_locataire), locCols[0].x + 1, y + 3.8, { maxWidth: locCols[0].w - 2 });
+          doc.text(fmt(loc.type_occupant), locCols[1].x + 1, y + 3.8, { maxWidth: locCols[1].w - 2 });
+          doc.text(fmt(loc.activite_economique_locataire), locCols[2].x + 1, y + 3.8, { maxWidth: locCols[2].w - 2 });
+          doc.text(loc.loyer_annuel_locataire_fcfa != null ? fmtNum(loc.loyer_annuel_locataire_fcfa) + " F" : "—", locCols[3].x + 1, y + 3.8, { maxWidth: locCols[3].w - 2 });
+          doc.text(loc.nombre_pieces_locataire != null ? String(loc.nombre_pieces_locataire) : "—", locCols[4].x + 1, y + 3.8);
+          y += 5.5;
+        });
+        y += 2;
+      }
     });
     y += 3;
   }
@@ -579,18 +658,49 @@ export async function generateEntrepriseReportPdf(
     ];
     tableHeader(cols);
     svlDetails.forEach((sv, i) => {
-      checkPage(7);
+      // ── main row ──
+      checkPage(14);
       if (i % 2 === 1) { doc.setFillColor(...COLORS.rowAlt); doc.rect(MARGIN, y, CONTENT_W, 6.5, "F"); }
       doc.setFont("helvetica", "normal");
       doc.setFontSize(7.5);
       doc.setTextColor(...COLORS.text);
       doc.text(sv.annee != null ? String(sv.annee) : "—", cols[0].x + 1.5, y + 4.2);
-      doc.text(sv.trimestre != null ? String(sv.trimestre) : "—", cols[1].x + 1.5, y + 4.2);
+      doc.text(sv.trimestre_desc ?? (sv.trimestre != null ? String(sv.trimestre) : "—"), cols[1].x + 1.5, y + 4.2, { maxWidth: cols[1].w - 2 });
       doc.text(sv.effectif_total != null ? fmtNum(sv.effectif_total) : "—", cols[2].x + 1.5, y + 4.2, { maxWidth: cols[2].w - 2 });
       doc.text(sv.salaire_total_senegalais_fcfa != null ? fmtNum(sv.salaire_total_senegalais_fcfa) : "—", cols[3].x + 1.5, y + 4.2, { maxWidth: cols[3].w - 2 });
       doc.text(sv.salaire_total_etrangers_fcfa != null ? fmtNum(sv.salaire_total_etrangers_fcfa) : "—", cols[4].x + 1.5, y + 4.2, { maxWidth: cols[4].w - 2 });
       doc.text(sv.montant_annuel_fcfa != null ? fmtNum(sv.montant_annuel_fcfa) : "—", cols[5].x + 1.5, y + 4.2, { maxWidth: cols[5].w - 2 });
       y += 6.5;
+      // ── detail sub-row ──
+      const details: string[] = [];
+      if (sv.nom_complet) details.push(`Nom: ${sv.nom_complet}`);
+      if (sv.centre_desc) details.push(`Centre: ${sv.centre_desc}`);
+      if (sv.adresse) details.push(`Adr: ${sv.adresse}`);
+      if (sv.nicad_immeuble) details.push(`NICAD: ${sv.nicad_immeuble}`);
+      if (sv.adresse_immeuble) details.push(`Adr. imm: ${sv.adresse_immeuble}`);
+      if (sv.usage_desc) details.push(`Usage: ${sv.usage_desc}`);
+      if (sv.montant_habitation_fcfa != null) details.push(`Mont. hab: ${fmtNum(sv.montant_habitation_fcfa)} FCFA`);
+      if (sv.ninea_proprietaire) details.push(`NINEA propr: ${sv.ninea_proprietaire}`);
+      if (sv.denomination_proprietaire) details.push(`Propr: ${sv.denomination_proprietaire}`);
+      if (sv.quartier_proprietaire) details.push(`Quartier propr: ${sv.quartier_proprietaire}`);
+      if (sv.adresse_proprietaire) details.push(`Adr. propr: ${sv.adresse_proprietaire}`);
+      if (sv.date_enregistrement) details.push(`Enreg: ${sv.date_enregistrement}${sv.heure_enregistrement ? ` ${sv.heure_enregistrement}` : ""}`);
+      if (details.length > 0) {
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(6.5);
+        const detailText = details.join("   ·   ");
+        const lines = doc.splitTextToSize(detailText, CONTENT_W - 4) as string[];
+        const lineH = 3.2;
+        const subH = lines.length * lineH + 2;
+        checkPage(subH);
+        doc.setFillColor(...COLORS.headerBg);
+        doc.rect(MARGIN, y, CONTENT_W, subH, "F");
+        doc.setTextColor(...COLORS.muted);
+        lines.forEach((line, li) => {
+          doc.text(line, MARGIN + 2, y + 2.5 + li * lineH);
+        });
+        y += subH;
+      }
     });
     y += 3;
   }
@@ -599,26 +709,53 @@ export async function generateEntrepriseReportPdf(
   if (prematriceDetails.length > 0) {
     sectionTitle(`Biens prématrice (${prematriceDetails.length})`);
     const cols = [
-      { label: "NICAD", x: MARGIN, w: 45 },
-      { label: "Année", x: MARGIN + 45, w: 18 },
-      { label: "VL (FCFA)", x: MARGIN + 63, w: 38 },
-      { label: "Base impôt", x: MARGIN + 101, w: 38 },
-      { label: "Montant impôt", x: MARGIN + 139, w: 43 },
+      { label: "NICAD",       x: MARGIN,       w: 42 },
+      { label: "Imp.",        x: MARGIN + 42,  w: 14 },
+      { label: "Émis.",       x: MARGIN + 56,  w: 14 },
+      { label: "VL (FCFA)",   x: MARGIN + 70,  w: 36 },
+      { label: "Base impôt",  x: MARGIN + 106, w: 36 },
+      { label: "Montant impôt", x: MARGIN + 142, w: 40 },
     ];
     tableHeader(cols);
     prematriceDetails.forEach((pm, i) => {
-      checkPage(7);
+      checkPage(14);
       if (i % 2 === 1) { doc.setFillColor(...COLORS.rowAlt); doc.rect(MARGIN, y, CONTENT_W, 6.5, "F"); }
       doc.setFont("helvetica", "normal");
       doc.setFontSize(7.5);
       doc.setTextColor(...COLORS.text);
       doc.text(fmt(pm.nicad), cols[0].x + 1.5, y + 4.2, { maxWidth: cols[0].w - 2 });
       doc.text(pm.annee_imposition != null ? String(pm.annee_imposition) : "—", cols[1].x + 1.5, y + 4.2);
-      doc.text(pm.valeur_locative_fcfa != null ? fmtNum(pm.valeur_locative_fcfa) : "—", cols[2].x + 1.5, y + 4.2, { maxWidth: cols[2].w - 2 });
-      doc.text(pm.base_impot_fcfa != null ? fmtNum(pm.base_impot_fcfa) : "—", cols[3].x + 1.5, y + 4.2, { maxWidth: cols[3].w - 2 });
-      doc.text(pm.montant_impot_fcfa != null ? fmtNum(pm.montant_impot_fcfa) : "—", cols[4].x + 1.5, y + 4.2, { maxWidth: cols[4].w - 2 });
+      doc.text(pm.annee_emission != null ? String(pm.annee_emission) : "—", cols[2].x + 1.5, y + 4.2);
+      doc.text(pm.valeur_locative_fcfa != null ? fmtNum(pm.valeur_locative_fcfa) : "—", cols[3].x + 1.5, y + 4.2, { maxWidth: cols[3].w - 2 });
+      doc.text(pm.base_impot_fcfa != null ? fmtNum(pm.base_impot_fcfa) : "—", cols[4].x + 1.5, y + 4.2, { maxWidth: cols[4].w - 2 });
+      doc.text(pm.montant_impot_fcfa != null ? fmtNum(pm.montant_impot_fcfa) : "—", cols[5].x + 1.5, y + 4.2, { maxWidth: cols[5].w - 2 });
       y += 6.5;
+      // ── detail sub-row ──
+      const details: string[] = [];
+      if (pm.libelle_centre) details.push(`Centre: ${pm.libelle_centre}`);
+      if (pm.libelle_localite) details.push(`Localité: ${pm.libelle_localite}`);
+      if (pm.nom_complet_contribuable) details.push(`Contribuable: ${pm.nom_complet_contribuable}`);
+      if (pm.profession) details.push(`Profession: ${pm.profession}`);
+      if (pm.adresse_contribuable) details.push(`Adr: ${pm.adresse_contribuable}`);
+      if (pm.libelle_rubrique) details.push(`Rubrique: ${pm.libelle_rubrique}`);
+      if (details.length > 0) {
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(6.5);
+        const detailText = details.join("   ·   ");
+        const lines = doc.splitTextToSize(detailText, CONTENT_W - 4) as string[];
+        const lineH = 3.2;
+        const subH = lines.length * lineH + 2;
+        checkPage(subH);
+        doc.setFillColor(...COLORS.headerBg);
+        doc.rect(MARGIN, y, CONTENT_W, subH, "F");
+        doc.setTextColor(...COLORS.muted);
+        lines.forEach((line, li) => {
+          doc.text(line, MARGIN + 2, y + 2.5 + li * lineH);
+        });
+        y += subH;
+      }
     });
+    y += 3;
   }
 
   // ── Footer on each page ──────────────────────────────────────────────────

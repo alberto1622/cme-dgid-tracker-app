@@ -1,16 +1,10 @@
 "use client";
 
-import {
-  Bell,
-  User,
-  LogOut,
-  ChevronDown,
-  Settings,
-  Search,
-} from "lucide-react";
+import { Bell, User, LogOut, ChevronDown, Settings } from "lucide-react";
 import { useSession, signOut } from "next-auth/react";
 import { usePathname } from "next/navigation";
 import { useState, useRef, useEffect } from "react";
+import { GlobalSearch } from "./GlobalSearch";
 
 const ROLE_LABELS: Record<string, string> = {
   admin: "Administrateur",
@@ -21,7 +15,7 @@ const ROLE_LABELS: Record<string, string> = {
 const ROUTE_LABELS: Record<string, string> = {
   "/dashboard": "Vue d'ensemble",
   "/entreprises": "Entreprises CME",
-  "/cadastreMap": "Cartographie",
+  "/cadastreMap": "Cadastre CME",
   "/risque": "Analyse du risque",
   "/permis": "Permis de construire",
   "/acteurs": "Acteurs immobiliers",
@@ -69,17 +63,8 @@ export default function Header() {
         <span className="font-medium truncate">{pageLabel}</span>
       </div>
 
-      {/* Search */}
-      {/* <div className="hidden md:flex flex-1 max-w-md mx-4">
-        <div className="relative w-full">
-          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-          <input
-            type="text"
-            placeholder="Rechercher NINEA, raison sociale…"
-            className="w-full bg-muted/50 border border-border rounded-lg pl-9 pr-3 py-1.5 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-          />
-        </div>
-      </div> */}
+      {/* Global Search */}
+      {/* <GlobalSearch /> */}
 
       {/* Right actions */}
       <div className="flex items-center gap-3 shrink-0">

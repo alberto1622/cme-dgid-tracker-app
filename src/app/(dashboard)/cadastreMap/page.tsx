@@ -1,102 +1,132 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Search, Loader2, X } from "lucide-react";
+import { MapQueryPanel } from "@/components/cme/MapQueryPanel";
 import { Skeleton } from "@/components/ui/skeleton";
-import { FilterChip } from "@/components/cme/FilterChip";
-import { RiskBadge } from "@/components/cme/RiskBadge";
-import { FiscalBadge } from "@/components/cme/FiscalBadge";
 import { fmtNb } from "@/lib/format";
 import { buildQuery } from "@/lib/api";
-import type { CmeFilters } from "@/types/cme";
 import type { MapParcelle } from "@/components/map/parcelle-types";
-import { worstRisk, worstFiscal } from "@/components/map/parcelle-helpers";
 
 const LeafletMap = dynamic(() => import("@/components/map/CmeLeafletMap"), {
   ssr: false,
   loading: () => <Skeleton className="h-full w-full" />,
 });
 
-type LayerMode = "risque" | "fiscal" | "valeur" | "acteur";
+type LayerMode = "risque" | "fiscal" | "valeur" | "acteur"; // conservé pour CmeLeafletMap
 
 export default function CadastreMapPage() {
-  const [parcelles, setParcelles] = useState<MapParcelle[]>([]);
-  const [filters, setFilters] = useState<CmeFilters>({
-    regions: [],
-    secteurs: [],
-    communes: [],
-    types_acteur: [],
-    regions_cadastre: [],
-  });
-  const [loading, setLoading] = useState(true);
-  const [selectedNicad, setSelectedNicad] = useState<string | null>(null);
-  const [layerMode, setLayerMode] = useState<LayerMode>("risque");
+  const searchParams = useSearchParams();
+  const nicadParam = searchParams.get("nicad") ?? null;
 
-  // Filter state
-  const [risque, setRisque] = useState("");
-  const [fiscal, setFiscal] = useState("");
-  const [commune, setCommune] = useState("");
-  const [typeActeur, setTypeActeur] = useState("");
-  const [regionCadastre, setRegionCadastre] = useState("");
+  const [parcelles, setParcelles] = useState<MapParcelle[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [selectedNicad, setSelectedNicad] = useState<string | null>(nicadParam);
+  const [layerMode] = useState<LayerMode>("risque");
+  // Filtre NICAD(s) actif — null = mode normal, [n] = 1 parcelle, [n,m,...] = multi
+  const [nicadsFilter, setNicadsFilter] = useState<string[] | null>(
+    nicadParam ? [nicadParam] : null,
+  );
+
+  // Recherche avancée
+  const [searchQuery, setSearchQuery] = useState(
+    searchParams.get("q") ?? nicadParam ?? "",
+  );
+  const [searchLoading, setSearchLoading] = useState(false);
+  const [searchInfo, setSearchInfo] = useState<string | null>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+
+  // Filter state (gardé pour le fetch même si l'UI des filtres est masquée)
+  const [risque] = useState("");
+  const [fiscal] = useState("");
+  const [commune] = useState("");
+  const [typeActeur] = useState("");
+  const [regionCadastre] = useState("");
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
       setLoading(true);
-      const qs = buildQuery({
-        risque,
-        fiscal,
-        commune,
-        type_acteur: typeActeur,
-        region: regionCadastre,
-        limit: 1000,
-      });
+      let qs: string;
+      if (nicadsFilter && nicadsFilter.length === 1) {
+        qs = buildQuery({ nicad: nicadsFilter[0] });
+      } else if (nicadsFilter && nicadsFilter.length > 1) {
+        qs = buildQuery({ nicads: nicadsFilter.join(",") });
+      } else {
+        qs = buildQuery({
+          risque,
+          fiscal,
+          commune,
+          type_acteur: typeActeur,
+          region: regionCadastre,
+          limit: 1000,
+        });
+      }
       try {
-        const res = await fetch(`/api/cme/parcelles${qs}`, { cache: "no-store" });
+        const res = await fetch(`/api/cme/parcelles${qs}`, {
+          cache: "no-store",
+        });
         if (!cancelled && res.ok) {
           const data = await res.json();
-          if (Array.isArray(data)) setParcelles(data);
+          if (Array.isArray(data)) {
+            setParcelles(data);
+            if (nicadsFilter && data.length > 0) {
+              setSelectedNicad(data[0].nicad);
+            }
+          }
         }
       } catch {
         /* network error */
       }
       if (!cancelled) setLoading(false);
     })();
-    return () => { cancelled = true; };
-  }, [risque, fiscal, commune, typeActeur, regionCadastre]);
-  useEffect(() => {
-    fetch("/api/cme/filters")
-      .then((r) =>
-        r.ok
-          ? r.json()
-          : {
-              regions: [],
-              secteurs: [],
-              communes: [],
-              types_acteur: [],
-              regions_cadastre: [],
-            },
-      )
-      .then(setFilters)
-      .catch(() => {});
-  }, []);
+    return () => {
+      cancelled = true;
+    };
+  }, [nicadsFilter, risque, fiscal, commune, typeActeur, regionCadastre]);
 
-  const riskOpts = [
-    { value: "critique", label: "Critique" },
-    { value: "eleve", label: "Élevé" },
-    { value: "moyen", label: "Moyen" },
-    { value: "faible", label: "Faible" },
-  ];
-  const fiscalOpts = [
-    { value: "a_jour", label: "À jour" },
-    { value: "partiel", label: "Partiel" },
-    { value: "non_declare", label: "Non déclaré" },
-  ];
+  async function handleSearch(q?: string) {
+    const query = (q ?? searchQuery).trim();
+    if (!query) return;
+    setSearchLoading(true);
+    setSearchInfo(null);
+    try {
+      const res = await fetch(
+        `/api/cme/parcelles/resolve?q=${encodeURIComponent(query)}`,
+      );
+      if (res.ok) {
+        const data: { nicads: string[]; count: number } = await res.json();
+        if (data.nicads.length > 0) {
+          setNicadsFilter(data.nicads);
+          setSelectedNicad(data.nicads[0]);
+          setSearchInfo(
+            `${data.count} parcelle${data.count > 1 ? "s" : ""} trouvée${data.count > 1 ? "s" : ""}`,
+          );
+        } else {
+          setSearchInfo("Aucune parcelle trouvée");
+        }
+      }
+    } finally {
+      setSearchLoading(false);
+    }
+  }
+
+  function clearNicadsFilter() {
+    setNicadsFilter(null);
+    setSelectedNicad(null);
+    setSearchInfo(null);
+    const url = new URL(window.location.href);
+    url.searchParams.delete("nicad");
+    url.searchParams.delete("q");
+    window.history.replaceState(null, "", url.toString());
+  }
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between flex-wrap gap-2">
-        <div>
+    <div className="overflow-hidden h-full flex flex-col ">
+      {/* <div className="flex items-center justify-between flex-wrap gap-2"> */}
+      {/* <div>
           <h1
             className="text-2xl font-bold"
             style={{ fontFamily: "var(--font-serif)" }}
@@ -106,8 +136,8 @@ export default function CadastreMapPage() {
           <p className="text-sm text-muted-foreground">
             Parcelles cadastrales des entreprises CME
           </p>
-        </div>
-        <div className="flex gap-1 bg-muted rounded-lg p-0.5">
+        </div> */}
+      {/* <div className="flex gap-1 bg-muted rounded-lg p-0.5">
           {(["risque", "fiscal", "valeur", "acteur"] as LayerMode[]).map(
             (mode) => (
               <button
@@ -125,45 +155,101 @@ export default function CadastreMapPage() {
               </button>
             ),
           )}
-        </div>
-      </div>
+        </div> */}
+      {/* </div> */}
 
-      {/* Filters */}
-      <div className="flex flex-wrap items-center gap-2">
-        <FilterChip
-          label="Risque"
-          value={risque}
-          options={riskOpts}
-          onChange={setRisque}
-        />
-        <FilterChip
-          label="Fiscal"
-          value={fiscal}
-          options={fiscalOpts}
-          onChange={setFiscal}
-        />
-        <FilterChip
-          label="Commune"
-          value={commune}
-          options={filters.communes.map((c) => ({ value: c, label: c }))}
-          onChange={setCommune}
-        />
-        <FilterChip
-          label="Type acteur"
-          value={typeActeur}
-          options={filters.types_acteur.map((t) => ({ value: t, label: t }))}
-          onChange={setTypeActeur}
-        />
-        <FilterChip
-          label="Région"
-          value={regionCadastre}
-          options={filters.regions_cadastre.map((r) => ({
-            value: r,
-            label: r,
-          }))}
-          onChange={setRegionCadastre}
-        />
-      </div>
+      {/* Bannière NICAD(s) ciblé(s) */}
+      {nicadsFilter && (
+        <div className="flex items-center gap-2 px-3 py-2 bg-primary/10 border border-primary/20 rounded-lg text-sm flex-wrap">
+          {nicadsFilter.length === 1 ? (
+            <>
+              <span className="text-muted-foreground text-xs">
+                Parcelle ciblée :
+              </span>
+              <span className="font-mono font-semibold text-primary text-xs">
+                {nicadsFilter[0]}
+              </span>
+            </>
+          ) : (
+            <>
+              <span className="text-muted-foreground text-xs">
+                {nicadsFilter.length} parcelles ciblées :
+              </span>
+              <div className="flex flex-wrap gap-1">
+                {nicadsFilter.slice(0, 5).map((n) => (
+                  <span
+                    key={n}
+                    className="font-mono text-[10px] font-semibold text-primary bg-primary/10 px-1.5 py-0.5 rounded"
+                  >
+                    {n}
+                  </span>
+                ))}
+                {nicadsFilter.length > 5 && (
+                  <span className="text-[10px] text-muted-foreground">
+                    +{nicadsFilter.length - 5}
+                  </span>
+                )}
+              </div>
+            </>
+          )}
+          <button
+            onClick={clearNicadsFilter}
+            className="ml-auto flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors shrink-0"
+          >
+            <X size={13} />
+            Voir toutes les parcelles
+          </button>
+        </div>
+      )}
+
+      {/* Barre de recherche avancée */}
+      {/* <div className="flex items-center gap-2 flex-wrap">
+        <div className="relative flex-1 min-w-65 max-w-lg -mt-2">
+          <Search
+            size={14}
+            className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none"
+          />
+          <input
+            ref={searchInputRef}
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && handleSearch()}
+            placeholder="Rechercher par NINEA, NICAD, dénomination, titulaire…"
+            className="w-full bg-card border rounded-lg pl-9 pr-9 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+          />
+          {searchQuery && (
+            <button
+              onClick={() => {
+                setSearchQuery("");
+                clearNicadsFilter();
+              }}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground p-0.5 rounded"
+            >
+              <X size={13} />
+            </button>
+          )}
+        </div>
+        <button
+          onClick={() => handleSearch()}
+          disabled={!searchQuery.trim() || searchLoading}
+          className="flex items-center gap-1.5 px-4 py-1.5 text-sm font-medium rounded-lg disabled:opacity-40 transition-colors"
+          style={{
+            background: "var(--primary)",
+            color: "var(--primary-foreground)",
+          }}
+        >
+          {searchLoading ? (
+            <Loader2 size={14} className="animate-spin" />
+          ) : (
+            <Search size={14} />
+          )}
+          {searchLoading ? "Recherche…" : "Rechercher"}
+        </button>
+        {searchInfo && (
+          <span className="text-xs text-muted-foreground">{searchInfo}</span>
+        )}
+      </div> */}
 
       {/* Map layout */}
       <div className="map-layout max-lg:grid-cols-1 max-lg:grid-rows-[300px_1fr]">
@@ -185,20 +271,17 @@ export default function CadastreMapPage() {
               {parcelles.map((p) => {
                 const acteurs = p.acteurs ?? [];
                 const permis = p.permis ?? [];
-                const risk = worstRisk(acteurs);
-                const fisc = worstFiscal(acteurs);
                 return (
                   <button
                     key={p.nicad}
                     onClick={() => setSelectedNicad(p.nicad)}
                     className={`w-full text-left p-3 hover:bg-muted/50 transition-colors ${selectedNicad === p.nicad ? "bg-muted" : ""}`}
                   >
-                    {/* Row 1: NICAD + risk */}
+                    {/* Row 1: NICAD */}
                     <div className="flex items-center justify-between">
                       <span className="font-mono text-xs font-semibold">
                         {p.nicad}
                       </span>
-                      <RiskBadge level={risk} />
                     </div>
                     {/* Row 2: Propriétaire */}
                     {p.titulaire && (
@@ -209,9 +292,8 @@ export default function CadastreMapPage() {
                         {p.titulaire}
                       </p>
                     )}
-                    {/* Row 3: Surface + fiscal */}
+                    {/* Row 3: Surface */}
                     <div className="flex gap-2 items-center mt-1">
-                      <FiscalBadge status={fisc} />
                       {p.surface_parcelle_m2 && (
                         <span className="text-[10px] text-muted-foreground">
                           {fmtNb(p.surface_parcelle_m2)} m²
@@ -232,7 +314,8 @@ export default function CadastreMapPage() {
                     {(p.locataires ?? []).length > 0 && (
                       <div className="mt-1.5 space-y-0.5">
                         <div className="text-[10px] font-medium text-muted-foreground/70">
-                          {p.locataires.length} locataire{p.locataires.length > 1 ? "s" : ""}
+                          {p.locataires.length} locataire
+                          {p.locataires.length > 1 ? "s" : ""}
                         </div>
                         {p.locataires.slice(0, 3).map((loc, i) => (
                           <div
@@ -325,7 +408,13 @@ export default function CadastreMapPage() {
             layerMode={layerMode}
             selectedNicad={selectedNicad}
           />
-
+          <MapQueryPanel
+            loadedNicads={parcelles.map((p) => p.nicad)}
+            onNicadsSelect={(nicads) => {
+              setNicadsFilter(nicads);
+              setSelectedNicad(nicads[0] ?? null);
+            }}
+          />
         </div>
       </div>
     </div>

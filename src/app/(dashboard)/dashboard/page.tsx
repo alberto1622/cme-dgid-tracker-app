@@ -119,7 +119,7 @@ async function fetchJson<T>(url: string): Promise<T | null> {
 export default function Dashboard() {
   const [data, setData] = useState<DashboardData | null>(null);
   const [regions, setRegions] = useState<RegionData[]>([]);
-  const [topLeast, setTopLeast] = useState<TopEntreprise[]>([]);
+  const [topMost, setTopMost] = useState<TopEntreprise[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -129,13 +129,13 @@ export default function Dashboard() {
         fetchJson<DashboardData>("/api/cme/dashboard"),
         fetchJson<RegionData[]>("/api/cme/regions"),
         fetchJson<TopEntreprise[]>(
-          "/api/cme/entreprises?limit=6&sort=score_presence_sources&order=asc",
+          "/api/cme/entreprises?limit=6&sort=score_presence_sources&order=desc",
         ),
       ]);
       if (cancelled) return;
       setData(d);
       setRegions(r ?? []);
-      setTopLeast(t ?? []);
+      setTopMost(t ?? []);
       setLoading(false);
     })();
     return () => {
@@ -293,9 +293,30 @@ export default function Dashboard() {
           </CardHeader>
           <CardContent>
             {regions.length > 0 ? (
-              <div className="space-y-2">
+              <div className="space-y-3">
+                {/* Légende */}
+                <div className="flex flex-wrap gap-x-4 gap-y-1 pb-1 border-b border-border">
+                  {[
+                    { label: "SIGTAS", color: "var(--source-sigtas)" },
+                    { label: "SVL", color: "var(--source-svl)" },
+                    { label: "Prématrice", color: "var(--source-prematrice)" },
+                    { label: "Parcelles", color: "var(--source-parcelle)" },
+                  ].map(({ label, color }) => (
+                    <span key={label} className="flex items-center gap-1 text-xs text-muted-foreground">
+                      <span className="w-2.5 h-2.5 rounded-sm shrink-0 inline-block" style={{ background: color }} />
+                      {label}
+                    </span>
+                  ))}
+                </div>
                 {regions.slice(0, 10).map((r) => {
                   const maxTotal = regions[0]?.total ?? 1;
+                  const safeTotal = r.total || 1;
+                  const segments = [
+                    { key: "sigtas",     color: "var(--source-sigtas)",     value: r.sigtas },
+                    { key: "svl",        color: "var(--source-svl)",        value: r.svl },
+                    { key: "prematrice", color: "var(--source-prematrice)", value: r.prematrice },
+                    { key: "parcelles",  color: "var(--source-parcelle)",   value: r.parcelles },
+                  ];
                   return (
                     <div key={r.region} className="flex items-center gap-3">
                       <span
@@ -306,12 +327,21 @@ export default function Dashboard() {
                       </span>
                       <div className="flex-1 h-5 bg-muted rounded-full overflow-hidden">
                         <div
-                          className="h-full rounded-full"
-                          style={{
-                            width: `${(r.total / maxTotal) * 100}%`,
-                            background: "var(--primary)",
-                          }}
-                        />
+                          className="h-full flex"
+                          style={{ width: `${(r.total / maxTotal) * 100}%` }}
+                        >
+                          {segments.map(({ key, color, value }) => (
+                            <div
+                              key={key}
+                              className="h-full"
+                              style={{
+                                width: `${(value / safeTotal) * 100}%`,
+                                background: color,
+                              }}
+                              title={`${key}: ${fmtNb(value)}`}
+                            />
+                          ))}
+                        </div>
                       </div>
                       <span className="text-xs font-semibold w-10 text-right">
                         {fmtNb(r.total)}
@@ -361,7 +391,7 @@ export default function Dashboard() {
         <CardHeader>
           <div className="flex items-center justify-between">
             <CardTitle className="text-base">
-              Entreprises les moins couvertes
+              Entreprises les plus couvertes
             </CardTitle>
             <Link
               href="/entreprises"
@@ -372,7 +402,7 @@ export default function Dashboard() {
           </div>
         </CardHeader>
         <CardContent>
-          {topLeast.length > 0 ? (
+          {topMost.length > 0 ? (
             <div className="overflow-x-auto">
               <table className="data-table">
                 <thead>
@@ -389,7 +419,7 @@ export default function Dashboard() {
                   </tr>
                 </thead>
                 <tbody>
-                  {topLeast.map((e) => (
+                  {topMost.map((e) => (
                     <tr key={e.numero_ninea}>
                       <td className="font-mono text-xs">{e.numero_ninea}</td>
                       <td className="font-medium">{e.raison_sociale}</td>
@@ -520,12 +550,14 @@ function ActeursSection({ acteurs }: { acteurs: ActeursData | null }) {
           <CardHeader>
             <CardTitle className="text-base">Répartition par type</CardTitle>
           </CardHeader>
-          <CardContent>
+          <CardContent className="flex items-center justify-center ">
             {typeDonut.length > 0 ? (
               <DonutWithLegend
                 data={typeDonut}
                 centerValue={fmtNb(totalActeurs)}
                 centerLabel="Acteurs"
+                size={280}
+                className="flex-col items-center"
               />
             ) : (
               <p className="text-sm text-muted-foreground">Aucune donnée</p>

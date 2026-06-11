@@ -14,6 +14,7 @@ import {
   Grid3x3,
   LayoutDashboard,
   Map,
+  MapPin,
   PanelLeft,
   PanelLeftClose,
   Upload,
@@ -41,6 +42,7 @@ const NAV_SECTIONS: { title: string; items: NavItem[] }[] = [
     items: [
       { href: "/dashboard", icon: LayoutDashboard, label: "Tableau de bord" },
       { href: "/cartographie", icon: Map, label: "Cartographie" },
+      { href: "/cadastreMap", icon: MapPin, label: "Cadastre CME" },
       { href: "/acteurs", icon: Users, label: "Acteurs immobiliers" },
       { href: "/entreprises", icon: Building2, label: "Entreprises CME" },
       // { href: "/risque", icon: AlertTriangle, label: "Analyse du risque" },

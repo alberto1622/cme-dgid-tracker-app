@@ -14,11 +14,12 @@ interface FiscalBadgeProps {
 }
 
 export function FiscalBadge({ status, className }: FiscalBadgeProps) {
-  const key = status?.toLowerCase() ?? "non_declare";
-  const cls = CLASS_MAP[key] ?? "badge-fiscal-absent";
+  const key = status?.toLowerCase() ?? "";
+  const cls = CLASS_MAP[key];
+  if (!cls) return null;
   return (
     <span className={`${cls} ${className ?? ""}`}>
-      {FISCAL_LABELS[key] ?? status}
+      {FISCAL_LABELS[key]}
     </span>
   );
 }

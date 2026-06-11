@@ -6,7 +6,7 @@ export function worstRisk(acteurs: ActeurInfo[]): string {
   for (const r of RISK_ORDER) {
     if (acteurs.some((a) => a.categorie_risque === r)) return r;
   }
-  return "inconnu";
+  return "";
 }
 
 export function worstFiscal(acteurs: ActeurInfo[]): string {
@@ -14,9 +14,9 @@ export function worstFiscal(acteurs: ActeurInfo[]): string {
   for (const f of order) {
     if (acteurs.some((a) => a.statut_fiscal === f)) return f;
   }
-  return "inconnu";
+  return "";
 }
 
 export function firstActeurType(acteurs: ActeurInfo[]): string {
-  return acteurs[0]?.type_acteur ?? "inconnu";
+  return acteurs[0]?.type_acteur ?? "";
 }

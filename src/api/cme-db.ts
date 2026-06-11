@@ -193,6 +193,8 @@ interface EntrepriseFilters {
   search?: string;
   region?: string;
   secteur?: string;
+  has_nicad?: string;
+  has_ninea_proprietaire?: string;
   limit?: number;
   offset?: number;
   sort?: string;
@@ -298,6 +300,18 @@ export async function getEntreprisesCME(filters: EntrepriseFilters = {}) {
   if (secteur) {
     conditions.push(sql`m.libelle_macrosecteur = ${secteur}`);
   }
+  if (filters.has_nicad === "true")
+    conditions.push(sql`_parc.ninea IS NOT NULL`);
+  if (filters.has_nicad === "false")
+    conditions.push(sql`_parc.ninea IS NULL`);
+  if (filters.has_ninea_proprietaire === "true")
+    conditions.push(
+      sql`EXISTS (SELECT 1 FROM cme_schema.dim_cadastre _c WHERE _c.ninea_proprietaire = m.numero_ninea)`,
+    );
+  if (filters.has_ninea_proprietaire === "false")
+    conditions.push(
+      sql`NOT EXISTS (SELECT 1 FROM cme_schema.dim_cadastre _c WHERE _c.ninea_proprietaire = m.numero_ninea)`,
+    );
 
   const whereClause =
     conditions.length > 0
@@ -574,14 +588,42 @@ export async function getParcellesEntreprise(ninea: string) {
   return safeQuery<Record<string, unknown>>(
     db.execute(sql`
       SELECT
-        c.nicad, c.commune, c.surface_parcelle_m2,
-        c.valeur_locative_fcfa,
+        c.nicad, c.commune, c.region, c.quartier,
+        c.surface_parcelle_m2, c.valeur_locative_fcfa,
+        c.valeur_locative_retenue_fcfa,
+        c.type_parcelle,
+        c.titulaire, c.occupant,
+        c.cni_proprietaire, c.ninea_proprietaire,
+        c.raison_sociale_proprietaire, c.activite_proprietaire,
+        c.nb_biens, c.nb_locataires, c.total_loyers_fcfa,
+        c.est_copropriete, c.nombre_lots_copropriete,
+        c.a_matrice, c.a_ninea_proprietaire,
+        c.score_completude_parcelle,
         NULL::text AS statut_fiscal,
         NULL::text AS categorie_risque,
         NULL::numeric AS score_risque_fraude,
-        ST_AsGeoJSON(c.geom)::text AS geometry_geojson
+        ST_AsGeoJSON(c.geom)::text AS geometry_geojson,
+        COALESCE(loc_agg.locataires, '[]'::json) AS locataires
       FROM cme_schema.bridge_acteur_parcelle b
       JOIN cme_schema.dim_cadastre c ON c.nicad = b.nicad
+      LEFT JOIN LATERAL (
+        SELECT json_agg(lsub ORDER BY lsub.loyer_annuel_locataire_fcfa DESC NULLS LAST) AS locataires
+        FROM (
+          SELECT
+            loc.id_locataire,
+            loc.nom_complet_locataire,
+            loc.type_occupant,
+            loc.loyer_annuel_locataire_fcfa,
+            loc.nombre_pieces_locataire,
+            loc.activite_economique_locataire,
+            loc.type_bien,
+            loc.usage,
+            loc.date_signature_contrat,
+            loc.type_contrat
+          FROM public.dim_matrice_cadastrale loc
+          WHERE loc.nicad = c.nicad AND loc.a_locataire = true
+        ) lsub
+      ) loc_agg ON true
       WHERE b.ninea = ${ninea}
       ORDER BY c.nicad
     `),
@@ -933,6 +975,47 @@ export async function getPresenceMultisources() {
   );
 }
 
+// ── Résolution NINEA / NICAD / dénomination → liste de NiCADs ────────
+export async function resolveNicadsBySearch(q: string): Promise<string[]> {
+  if (!q || q.trim().length < 2) return [];
+  const pattern = `%${q.trim()}%`;
+  const rows = await safeQuery<{ nicad: string }>(
+    db.execute(sql`
+      SELECT DISTINCT nicad FROM (
+        -- Recherche directe par NICAD ou titulaire ou NINEA propriétaire
+        SELECT c.nicad
+        FROM cme_schema.dim_cadastre c
+        WHERE c.nicad              ILIKE ${pattern}
+           OR c.ninea_proprietaire ILIKE ${pattern}
+           OR c.titulaire          ILIKE ${pattern}
+
+        UNION
+
+        -- Recherche via acteurs (NINEA, dénomination, enseigne)
+        SELECT b.nicad
+        FROM cme_schema.bridge_acteur_parcelle b
+        JOIN cme_schema.dim_acteur_cme a ON a.actor_id = b.actor_id
+        WHERE a.ninea        ILIKE ${pattern}
+           OR a.denomination ILIKE ${pattern}
+           OR a.enseigne     ILIKE ${pattern}
+
+        UNION
+
+        -- Recherche via entreprises CME (raison sociale)
+        SELECT b.nicad
+        FROM cme_schema.bridge_acteur_parcelle b
+        JOIN cme_schema.dim_acteur_cme a ON a.actor_id = b.actor_id
+        JOIN cme_schema.mart_data_smart_cme m ON m.numero_ninea = a.ninea
+        WHERE m.numero_ninea   ILIKE ${pattern}
+           OR m.raison_sociale ILIKE ${pattern}
+      ) sub
+      WHERE nicad IS NOT NULL
+      LIMIT 100
+    `),
+  );
+  return rows.map((r) => r.nicad);
+}
+
 // ── Parcelles for map ───────────────────────────────────────────────
 interface ParcelleMapFilters {
   risque?: string;
@@ -940,10 +1023,103 @@ interface ParcelleMapFilters {
   commune?: string;
   type_acteur?: string;
   region?: string;
+  nicad?: string;
+  nicads?: string[];
   limit?: number;
 }
 
+// Shared SELECT body for single/multi NICAD direct queries
+const PARCELLE_SELECT_BODY = sql`
+  SELECT
+    c.nicad, c.commune, c.region, c.departement AS cadastre_departement,
+    c.arrondissement, c.quartier,
+    c.surface_parcelle_m2, c.valeur_locative_fcfa, c.type_parcelle,
+    c.titulaire, c.occupant,
+    c.cni_proprietaire, c.ninea_proprietaire,
+    c.raison_sociale_proprietaire, c.activite_proprietaire,
+    c.nb_biens, c.nb_locataires, c.total_loyers_fcfa,
+    c.valeur_locative_retenue_fcfa,
+    c.est_copropriete, c.nombre_lots_copropriete,
+    c.a_matrice, c.a_lien_ansd, c.a_ninea_proprietaire,
+    c.score_completude_parcelle,
+    ST_AsGeoJSON(c.geom)::text AS geometry_geojson,
+    COALESCE(agg.acteurs, '[]'::json) AS acteurs,
+    COALESCE(perm.permis, '[]'::json) AS permis,
+    COALESCE(loc_agg.locataires, '[]'::json) AS locataires
+  FROM matching_nicads mn
+  JOIN cme_schema.dim_cadastre c ON c.nicad = mn.nicad
+  LEFT JOIN LATERAL (
+    SELECT json_agg(sub ORDER BY sub.denomination) AS acteurs
+    FROM (
+      SELECT a.actor_id, a.denomination, a.ninea, a.type_acteur,
+             a.est_agence, a.est_promoteur, a.est_constructeur, a.est_sci, a.est_programme,
+             a.telephone1, a.telephone2, a.telephone3, a.email,
+             a.score_completude, a.score_presence,
+             a.est_present_ansd, a.est_present_sigtas, a.est_present_svl,
+             a.a_ninea, a.a_telephone, a.a_email, a.a_geolocalisation, a.a_adresse, a.a_nicad,
+             m.raison_sociale, m.numero_ninea
+      FROM cme_schema.bridge_acteur_parcelle b
+      JOIN cme_schema.dim_acteur_cme a ON a.actor_id = b.actor_id
+      LEFT JOIN cme_schema.mart_data_smart_cme m ON m.numero_ninea = a.ninea
+      WHERE b.nicad = c.nicad
+    ) sub
+  ) agg ON true
+  LEFT JOIN LATERAL (
+    SELECT json_agg(psub) AS permis
+    FROM (
+      SELECT pc.numero_dossier, pc.annee_dossier, pc.type_travaux_simplifie,
+             pc.usage_simplifie, pc.etat_simplifie, pc.superficie_batie_m2,
+             pc.flag_risque_fiscal,
+             pc.parcelle_trouvee_cadastre, pc.entreprise_trouvee_cme
+      FROM cme_schema.dim_teledac pc
+      WHERE pc.nicad = c.nicad
+    ) psub
+  ) perm ON true
+  LEFT JOIN LATERAL (
+    SELECT json_agg(lsub ORDER BY lsub.loyer_annuel_locataire_fcfa DESC NULLS LAST) AS locataires
+    FROM (
+      SELECT loc.id_locataire, loc.nom_complet_locataire,
+             loc.type_occupant, loc.loyer_annuel_locataire_fcfa,
+             loc.nombre_pieces_locataire, loc.activite_economique_locataire,
+             loc.type_bien, loc.usage, loc.date_signature_contrat, loc.type_contrat
+      FROM public.dim_matrice_cadastrale loc
+      WHERE loc.nicad = c.nicad AND loc.a_locataire = true
+    ) lsub
+  ) loc_agg ON true
+`;
+
 export async function getParcellesCMEMap(filters: ParcelleMapFilters = {}) {
+  const limit = filters.limit ?? 1000;
+
+  // Multiple NiCADs (from query panel multi-result)
+  if (filters.nicads && filters.nicads.length > 0) {
+    const nicadList = filters.nicads.map((n) => sql`${n}`);
+    return safeQuery<Record<string, unknown>>(
+      db.execute(sql`
+        WITH matching_nicads AS (
+          SELECT nicad FROM cme_schema.dim_cadastre
+          WHERE nicad IN (${sql.join(nicadList, sql`, `)}) AND geom IS NOT NULL
+        )
+        ${PARCELLE_SELECT_BODY}
+      `),
+    );
+  }
+
+  // When a specific NICAD is requested, bypass the bridge and fetch directly
+  if (filters.nicad) {
+    const nicad = filters.nicad;
+    return safeQuery<Record<string, unknown>>(
+      db.execute(sql`
+        WITH matching_nicads AS (
+          SELECT nicad FROM cme_schema.dim_cadastre
+          WHERE nicad = ${nicad} AND geom IS NOT NULL
+          LIMIT 1
+        )
+        ${PARCELLE_SELECT_BODY}
+      `),
+    );
+  }
+
   // Separate parcelle-level vs acteur-level filters
   const filterConditions: ReturnType<typeof sql>[] = [];
   if (filters.risque)
@@ -960,7 +1136,7 @@ export async function getParcellesCMEMap(filters: ParcelleMapFilters = {}) {
     filterConditions.length > 0
       ? sql`AND ${sql.join(filterConditions, sql` AND `)}`
       : sql``;
-  const limit = filters.limit ?? 1000;
+
 
   return safeQuery<Record<string, unknown>>(
     db.execute(sql`
@@ -1175,12 +1351,17 @@ interface PermisFilters {
   usage?: string;
   etat?: string;
   risque_fiscal?: string;
+  has_nicad?: string;
+  has_ninea?: string;
+  search?: string;
   limit?: number;
   offset?: number;
 }
 
 export async function getPermisData(filters: PermisFilters = {}) {
-  const conditions: ReturnType<typeof sql>[] = [];
+  const conditions: ReturnType<typeof sql>[] = [
+    sql`(type_travaux_simplifie IS NULL OR type_travaux_simplifie != 'false')`,
+  ];
   if (filters.annee)
     conditions.push(sql`annee_dossier = ${parseInt(filters.annee)}`);
   if (filters.type_travaux)
@@ -1189,24 +1370,35 @@ export async function getPermisData(filters: PermisFilters = {}) {
   if (filters.etat) conditions.push(sql`etat_simplifie = ${filters.etat}`);
   if (filters.risque_fiscal === "true")
     conditions.push(sql`flag_risque_fiscal = true`);
+  if (filters.has_nicad === "true")
+    conditions.push(sql`nicad IS NOT NULL AND nicad != ''`);
+  if (filters.has_nicad === "false")
+    conditions.push(sql`(nicad IS NULL OR nicad = '')`);
+  if (filters.has_ninea === "true")
+    conditions.push(sql`ninea IS NOT NULL AND ninea != ''`);
+  if (filters.has_ninea === "false")
+    conditions.push(sql`(ninea IS NULL OR ninea = '')`);
+  if (filters.search) {
+    const p = `%${filters.search}%`;
+    conditions.push(
+      sql`(numero_dossier ILIKE ${p} OR raison_sociale ILIKE ${p} OR ninea ILIKE ${p})`,
+    );
+  }
 
-  const whereClause =
-    conditions.length > 0
-      ? sql`WHERE ${sql.join(conditions, sql` AND `)}`
-      : sql``;
+  const whereClause = sql`WHERE ${sql.join(conditions, sql` AND `)}`;
   const limit = filters.limit ?? 50;
   const offset = filters.offset ?? 0;
 
   return safeQuery<Record<string, unknown>>(
     db.execute(sql`
       SELECT
-        numero_dossier, ninea, raison_sociale,
-        type_travaux_simplifie, usage_simplifie,
+        numero_dossier, ninea, raison_sociale, nom_commercial,
+        type_travaux, type_travaux_simplifie, usage_simplifie,
         superficie_batie_m2, etat_simplifie,
         annee_dossier, date_dossier,
-        flag_risque_fiscal, type_foncier,
+        flag_risque_fiscal, type_foncier, nicad,
         nombre_niveaux, type_batiment,
-        prenom_nom, commune,
+        prenom_nom, pour_compte_de, type_demandeur, commune,
         COUNT(*) OVER() AS total_count
       FROM cme_schema.dim_teledac
       ${whereClause}
@@ -1392,7 +1584,9 @@ export async function getUnifiedMapData(filters: UnifiedMapFilters = {}) {
   if (filters.region) acteurConditions.push(sql`c.region = ${filters.region}`);
   if (filters.search) {
     const s = `%${filters.search}%`;
-    acteurConditions.push(sql`(c.nicad ILIKE ${s} OR a.ninea ILIKE ${s} OR a.denomination ILIKE ${s})`);
+    acteurConditions.push(
+      sql`(c.nicad ILIKE ${s} OR a.ninea ILIKE ${s} OR a.denomination ILIKE ${s})`,
+    );
   }
 
   const acteurWhere =
@@ -1585,13 +1779,20 @@ export async function getSigtasDetails(ninea: string) {
 export async function getSvlDetails(ninea: string) {
   return safeQuery<Record<string, unknown>>(
     db.execute(sql`
-      SELECT
-        ninea, annee, trimestre, effectif_total,
+      SELECT DISTINCT
+        ninea, annee,
+        trimestre_code AS trimestre, trimestre_desc,
+        effectif_total,
         salaire_total_senegalais_fcfa, salaire_total_etrangers_fcfa,
-        montant_annuel_fcfa, nicad_immeuble
+        montant_annuel_fcfa, montant_habitation_fcfa,
+        nicad_immeuble, nom_complet, centre_desc, adresse,
+        adresse_immeuble, usage_desc,
+        ninea_proprietaire, denomination_proprietaire,
+        quartier_proprietaire, adresse_proprietaire,
+        date_enregistrement, heure_enregistrement
       FROM cme_schema.dim_svl
       WHERE ninea = ${ninea}
-      ORDER BY annee DESC, trimestre DESC
+      ORDER BY annee DESC, trimestre_code DESC
     `),
   );
 }
@@ -1601,7 +1802,10 @@ export async function getPrematriceDetails(ninea: string) {
   return safeQuery<Record<string, unknown>>(
     db.execute(sql`
       SELECT DISTINCT
-        ninea, nicad, annee_imposition,
+        ninea, nicad,
+        libelle_centre, libelle_localite,
+        annee_imposition, annee_emission,
+        nom_complet_contribuable, profession, adresse_contribuable,
         valeur_locative_fcfa, base_impot_fcfa, montant_impot_fcfa,
         libelle_rubrique
       FROM cme_schema.stg_prematrice

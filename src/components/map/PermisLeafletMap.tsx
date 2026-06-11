@@ -33,12 +33,12 @@ function densiteColor(count: number): string {
 }
 
 function mainEtat(teledac: TeledacInfo[]): string {
-  if (!teledac.length) return "inconnu";
+  if (!teledac.length) return "";
   // Priority: if any refused → red, if any en_instruction → yellow, else accordé
   if (teledac.some((t) => t.etat_simplifie === "refusé")) return "refusé";
   if (teledac.some((t) => t.etat_simplifie === "en_instruction")) return "en_instruction";
   if (teledac.some((t) => t.etat_simplifie === "accordé")) return "accordé";
-  return teledac[0].etat_simplifie ?? "inconnu";
+  return teledac[0].etat_simplifie ?? "";
 }
 
 function hasRisqueFiscal(teledac: TeledacInfo[]): boolean {
@@ -51,7 +51,7 @@ function s(v: any): string { return v != null && v !== "" ? String(v) : D; }
 function n(v: any): string { return v != null ? Number(v).toLocaleString("fr-FR") : D; }
 
 function buildTeledacCardHtml(t: Record<string, any>): string {
-  const etat = t.etat_simplifie || "inconnu";
+  const etat = t.etat_simplifie || "—";
   const etatColor = etat === "accordé" ? "#166534" : etat === "refusé" ? "#991b1b" : "#a16207";
   const risque = t.flag_risque_fiscal;
 

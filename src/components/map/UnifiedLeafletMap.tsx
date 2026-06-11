@@ -59,12 +59,12 @@ function vlColor(v: number | null): string {
 }
 
 function mainEtat(permis: PermisInfo[]): string {
-  if (!permis.length) return "inconnu";
+  if (!permis.length) return "";
   if (permis.some((p) => p.etat_simplifie === "refusé")) return "refusé";
   if (permis.some((p) => p.etat_simplifie === "en_instruction"))
     return "en_instruction";
   if (permis.some((p) => p.etat_simplifie === "accordé")) return "accordé";
-  return permis[0].etat_simplifie ?? "inconnu";
+  return permis[0].etat_simplifie ?? "";
 }
 
 function hasRisqueFiscalPermis(permis: PermisInfo[]): boolean {
@@ -184,7 +184,7 @@ function buildActeurHtml(a: Record<string, any>): string {
 
 // ── Build permis card HTML ──────────────────────────────────────────
 function buildPermisHtml(pc: Record<string, any>): string {
-  const etat = pc.etat_simplifie || pc.etat_dossier || "inconnu";
+  const etat = pc.etat_simplifie || pc.etat_dossier || "—";
   const etatColor =
     etat === "accordé" ? "#166534" : etat === "refusé" ? "#991b1b" : "#a16207";
   const risque = pc.flag_risque_fiscal;

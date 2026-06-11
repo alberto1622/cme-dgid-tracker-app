@@ -15,11 +15,12 @@ interface RiskBadgeProps {
 }
 
 export function RiskBadge({ level, className }: RiskBadgeProps) {
-  const key = level?.toLowerCase() ?? "faible";
-  const cls = CLASS_MAP[key] ?? CLASS_MAP.faible;
+  const key = level?.toLowerCase() ?? "";
+  const cls = CLASS_MAP[key];
+  if (!cls) return null;
   return (
     <span className={`${cls} ${className ?? ""}`}>
-      {RISK_LABELS[key] ?? level}
+      {RISK_LABELS[key]}
     </span>
   );
 }

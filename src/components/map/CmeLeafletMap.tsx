@@ -214,7 +214,7 @@ function buildActeurHtml(a: Record<string, any>, index: number): string {
 
 // ── Build permis card HTML ──────────────────────────────────────────
 function buildPermisHtml(pc: Record<string, any>): string {
-  const etat = pc.etat_simplifie || pc.etat_dossier || "inconnu";
+  const etat = pc.etat_simplifie || pc.etat_dossier || "—";
   const etatColor =
     etat === "accordé" ? "#166534" : etat === "refusé" ? "#991b1b" : "#a16207";
   const risque = pc.flag_risque_fiscal;
