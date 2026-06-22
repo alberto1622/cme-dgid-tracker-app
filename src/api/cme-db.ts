@@ -620,7 +620,7 @@ export async function getParcellesEntreprise(ninea: string) {
             loc.usage,
             loc.date_signature_contrat,
             loc.type_contrat
-          FROM public.dim_matrice_cadastrale loc
+          FROM cme_schema.dim_matrice_cadastrale loc
           WHERE loc.nicad = c.nicad AND loc.a_locataire = true
         ) lsub
       ) loc_agg ON true
@@ -1082,7 +1082,7 @@ const PARCELLE_SELECT_BODY = sql`
              loc.type_occupant, loc.loyer_annuel_locataire_fcfa,
              loc.nombre_pieces_locataire, loc.activite_economique_locataire,
              loc.type_bien, loc.usage, loc.date_signature_contrat, loc.type_contrat
-      FROM public.dim_matrice_cadastrale loc
+      FROM cme_schema.dim_matrice_cadastrale loc
       WHERE loc.nicad = c.nicad AND loc.a_locataire = true
     ) lsub
   ) loc_agg ON true
@@ -1242,7 +1242,7 @@ export async function getParcellesCMEMap(filters: ParcelleMapFilters = {}) {
             loc.usage,
             loc.date_signature_contrat,
             loc.type_contrat
-          FROM public.dim_matrice_cadastrale loc
+          FROM cme_schema.dim_matrice_cadastrale loc
           WHERE loc.nicad = c.nicad AND loc.a_locataire = true
         ) lsub
       ) loc_agg ON true
@@ -1752,7 +1752,7 @@ export async function getUnifiedMapData(filters: UnifiedMapFilters = {}) {
             loc.usage,
             loc.date_signature_contrat,
             loc.type_contrat
-          FROM public.dim_matrice_cadastrale loc
+          FROM cme_schema.dim_matrice_cadastrale loc
           WHERE loc.nicad = c.nicad AND loc.a_locataire = true
         ) lsub
       ) loc_agg ON true

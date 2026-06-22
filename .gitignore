@@ -41,3 +41,6 @@ yarn-error.log*
 next-env.d.ts
 
 /data
+
+cme_dump.dump
+cme_dump.zip
